@@ -366,20 +366,42 @@ def test_store_refuses_an_index_outside_the_matrix(tmp_path, rows, columns):
 
 
 def test_store_refuses_non_finite_values(tmp_path):
-    zarr.create_array(tmp_path / "src/N", shape=(2, 2), chunks=(1, 2), dtype="float32")[:] = [[1, 2], [np.nan, 3]]
-    store = ne.open_store(fixture_store(tmp_path, tmp_path / "src", arrays={"N": {}}))
+    source = tmp_path / "src"
+    shutil.copytree(ROOT / "tests/fixture-store", source)
+    zarr.open_array(source / "M", mode="r+")[2, 0] = np.nan
+    info = json.loads((source / "info.json").read_text())
+    info["M"]["shard_bytes"][1] = (source / "M/c/1/0").stat().st_size
+    store = ne.open_store(fixture_store(tmp_path, source, arrays=info))
     with pytest.raises(ValueError, match="invalid matrix values"):
-        store.read("N", [1])
+        store.read("M", [2])
+
+
+@pytest.mark.parametrize("damage", ["missing", "truncated"])
+def test_store_refuses_an_incomplete_shard(tmp_path, damage):
+    source = tmp_path / "src"
+    shutil.copytree(ROOT / "tests/fixture-store", source)
+    directory = fixture_store(tmp_path, source)
+    shard = source / "M/c/1/0"
+
+    store = ne.open_store(directory)
+    assert np.array_equal(store.read("M", [3]), MATRIX.astype(np.float32).astype(float)[[3]])
+    if damage == "missing":
+        shard.unlink()
+    else:
+        shard.write_bytes(shard.read_bytes()[:-1])
+
+    with pytest.raises(ValueError, match=r"M/c/1/0"):
+        ne.open_store(directory)
 
 
 def test_store_refuses_a_corrupt_chunk(tmp_path):
-    copy = tmp_path / "src/M"
-    shutil.copytree(ROOT / "tests/fixture-store/M", copy)
-    shard = copy / "c/0/0"
+    source = tmp_path / "src"
+    shutil.copytree(ROOT / "tests/fixture-store", source)
+    shard = source / "M/c/0/0"
     data = bytearray(shard.read_bytes())
     data[20] ^= 0xFF  # inside chunk 0's gzip member
     shard.write_bytes(data)
-    store = ne.open_store(fixture_store(tmp_path, tmp_path / "src", arrays={"M": {}}))
+    store = ne.open_store(fixture_store(tmp_path, source))
     with pytest.raises(Exception, match=r"\w"):
         store.read("M", [0])
 

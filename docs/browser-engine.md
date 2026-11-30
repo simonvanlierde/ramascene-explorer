@@ -140,6 +140,8 @@ transfer at 50 MB for the default steel scenario.
 there is no Rust or WebAssembly to build. It reads the store in `data/browser-engine` (`just data store`
 fetches it, an 803 MB download). It does not read the store from its published URL: zarr needs fsspec
 and aiohttp, or obstore, for HTTP, and the project does not depend on them.
+When opening the store, Python checks that every shard is present and matches the size in the manifest.
+If a check fails, fetch and unpack the browser store again.
 
 `pipeline/ask.py` takes catalogue names, with the same contract as the page's
 [WebMCP tools](interface.md#webmcp): `find_names(store, kind, query)` and `run_whatif(store, levers)`, with
