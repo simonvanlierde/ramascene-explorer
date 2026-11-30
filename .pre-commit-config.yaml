@@ -106,6 +106,6 @@ repos:
 
   # The citation files and package manifests must agree (CITATION.cff is the source).
   - repo: https://github.com/simonvanlierde/citesync
-    rev: fcf820dd16ac5e5605ea78e4dd4398ff995b20ec
+    rev: v0.6.0
     hooks:
       - id: citesync
