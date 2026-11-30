@@ -119,9 +119,10 @@ the tests import `engine/pkg` and read the embodied flows.
 `pnpm mutation:diff` mutates only the lines you changed in those files (set `MUTATION_BASE` for a
 base other than `origin/main`), in under a minute, and lists the surviving mutants, an equivalent
 one too: the repo keeps no survivor list. It ignores the 75% threshold, which judges a whole run, and
-it cannot see survivors in code you did not change. The `mutation` workflow runs it on ready pull
-requests that touch these files, with the browser store left out as in a local run. It is advisory,
-not a required check. Run `pnpm mutation` before a release.
+it cannot see survivors in code you did not change. It exits 0 whatever survives. The `mutation`
+workflow runs it on ready pull requests that touch these files and lists survivors in the job
+summary. It leaves the browser store out, as a local run does, so a survivor in `browser-engine/`
+may be one only the store's tests would kill. Run `pnpm mutation` before a release.
 
 Write `--engine=PATH` with the `=`. Without it, pytest takes the path as its
 root directory and loads the engine's own `conftest.py`.

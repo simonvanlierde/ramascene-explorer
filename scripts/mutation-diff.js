@@ -1,10 +1,11 @@
 // Runs Stryker on the lines this branch changed since its merge base with origin/main and lists
 // the mutants that survive. It is the quick check for a pull request: `pnpm mutation` stays the
 // full run, because this one never sees survivors in code the branch left alone. The repo keeps no
-// survivor list, so every survivor on a changed line is listed, an equivalent mutant too. Extra
-// arguments go to `stryker run`; MUTATION_BASE overrides the base.
+// survivor list, so every survivor on a changed line is listed, an equivalent mutant too, and the
+// script exits 0 whatever survives: the list is for review. Extra arguments go to `stryker run`;
+// MUTATION_BASE overrides the base.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import process from "node:process";
 
@@ -21,8 +22,12 @@ const config = JSON.parse(readFileSync("stryker.config.json", "utf8"));
 
 const ranges = new Map();
 let current = null;
+let previous = "";
 for (const row of diff.split("\n")) {
-	if (row.startsWith("+++ ")) {
+	// A file header is `--- a/x` then `+++ b/x`; an added line can also start with `+++ `.
+	const header = row.startsWith("+++ ") && previous.startsWith("--- ");
+	previous = row;
+	if (header) {
 		const name = row.slice(6);
 		current = config.mutate.some((glob) => matchesGlob(name, glob)) ? name : null;
 	}
@@ -62,4 +67,16 @@ const survivors = Object.entries(report.files).flatMap(([file, { mutants }]) =>
 );
 console.log(`${survivors.length} survivor(s) on the changed lines${survivors.length ? ":" : "."}`);
 for (const row of survivors) console.log(`+ ${row}`);
-process.exit(survivors.length > 0 ? 1 : 0);
+
+if (process.env.GITHUB_STEP_SUMMARY) {
+	const lines = [`### ${survivors.length} survivor(s) on the changed lines`, ""];
+	for (const row of survivors) lines.push(`- \`${row}\``);
+	// The browser-engine tests skip without the 800 MB store, which the job leaves out.
+	if (survivors.some((row) => row.startsWith("src/lib/browser-engine/"))) {
+		lines.push(
+			"",
+			"Survivors in `src/lib/browser-engine/` may be false: the tests that kill them need the browser store.",
+		);
+	}
+	appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
+}
