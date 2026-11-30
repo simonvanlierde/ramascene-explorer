@@ -70,7 +70,7 @@ test("a question becomes a what-if the browser engine runs, then a view change",
 	await expect(page.locator("#ask-levers li")).toHaveText([
 		"Motor vehicles, trailers and semi-trailers, made in Europe, used by Y: Final Consumption in Europe: −20%",
 	]);
-	await expect(page.locator("#status .pill.live")).toHaveText("Custom run: not covered by checks");
+	await expect(page.locator("#status .pill.live")).toContainText("computed in this browser · not forecasts");
 	// the link keeps only the view and ?ask=, never the custom run
 	const query = new URL(page.url()).searchParams;
 	expect([...query.keys()].sort()).toEqual(["ask", "mode", "scenario"]);
