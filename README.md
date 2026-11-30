@@ -7,9 +7,10 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16003/badge)](https://www.bestpractices.dev/projects/16003)
 
 Pick a country and follow its consumption back through global supply chains.
-The map shows the greenhouse-gas emissions, metal-ore extraction and employment linked
-to it, at home and abroad: what was emitted, mined or worked to make what it bought. Then change one thing in the economy and compare the result with the baseline.
-RaMa-Scene Explorer maps these links for 49 countries and regions in 2011.
+The map shows the greenhouse-gas emissions, metal-ore extraction and jobs linked
+to what that country bought, at home and abroad. Then change one thing in the
+2011 economy and compare the result with the baseline. RaMa-Scene Explorer
+covers 49 countries and regions.
 
 **[Open the explorer](https://simonvanlierde.com/ramascene-explorer/)**
 
@@ -20,31 +21,33 @@ RaMa-Scene Explorer maps these links for 49 countries and regions in 2011.
 
 ## Try it
 
-1. Choose a country. The map shows where the selected indicator (emissions, employment or
-   metal-ore extraction) occurs in the supply chains behind what the country's households,
-   governments and investors buy.
-   Choose World instead to see every region's total at once.
-2. Open **What if…**. In the first scenario, every industry in China uses 20% less coal power
-   made in China per unit of its output. World greenhouse-gas emissions fall by 735 Mt CO₂-eq
-   (1.9%), and almost all of that cut happens in China. The greenhouse-gas footprint of every
-   one of the 49 countries and regions shrinks.
-   The [reading guide](docs/page.md#compare-a-scenario) gives the figures for each featured scenario.
-3. Try the others, or set up your own scenario in the **Custom scenario** card below the list,
-   with up to ten changes together.
+1. Choose a country. The map shows where emissions, jobs or metal-ore extraction
+   happen in the supply chains behind what its households, governments and
+   investors buy. Choose World to see every region's total at once.
+2. Open **What if…**. In the first scenario, every industry in China uses 20%
+   less Chinese coal power per euro of output. World greenhouse-gas emissions
+   fall by 735 Mt CO₂-eq (1.9%), and almost all of that cut happens in China's
+   production. The greenhouse-gas footprint of every one of the 49 countries and
+   regions shrinks. The [reading guide](docs/page.md#compare-a-scenario) gives
+   the figures for each featured scenario.
+3. Try the others, or build your own in **Custom scenario** below the list (up
+   to ten changes).
 
 ## What the results are
 
-The explorer uses an input–output model of the 2011 economy, built from
-[EXIOBASE](https://doi.org/10.5281/zenodo.3533196) data for 49 countries and regions.
-It follows final demand, what households, governments and investors buy, back
-through every supply chain to the industries that make it.
+The explorer uses a demand-pull input–output model of the 2011 economy, built
+from monetary [EXIOBASE v3.3.sm](https://doi.org/10.5281/zenodo.3533196) data
+for 49 countries and regions. It follows final demand (what households,
+governments and investors buy) back through every supply chain to the industries
+that supply those goods and services.
 
-The scenarios change the 2011 economy and recalculate every supply chain. They are not
-forecasts. A scenario changes an input per unit of output, or spending on a product. Prices
-and all other input requirements stay fixed, and nothing replaces what a scenario cuts.
-"Jobs" counts the people employed to meet the demand, not full-time equivalents
-or new jobs. [What each scenario changes](docs/scenarios.md) gives the exact definitions,
-and the [reading guide](docs/page.md) explains the map.
+The scenarios change the 2011 economy and recalculate every supply chain. They
+are not forecasts. A scenario scales an industry's monetary input per euro of
+output, or final spending on a product. Prices and all other input requirements
+stay fixed, and nothing replaces what a scenario cuts. "Jobs" counts the people
+employed to meet the demand, not full-time equivalents or new jobs.
+[What each scenario changes](docs/scenarios.md) gives the exact definitions, and
+the [reading guide](docs/page.md) explains the map.
 
 ## Documentation
 

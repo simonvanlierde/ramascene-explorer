@@ -123,7 +123,6 @@ function chooseRun(v) {
 		<button type="button" bind:this={done} onclick={onclose}>{msg.side.done}</button>
 	</div>
 	<div class="grp mode" class:flows={ui.mode === "flows"}>
-		<div class="lab">{msg.mode.label}</div>
 		<div class="seg big" role="group" aria-label={msg.mode.label}>
 			<button type="button" aria-pressed={ui.mode === "flows"} onclick={() => setMode("flows")}>{msg.mode.flows(data.base_year)}</button>
 			<button type="button" aria-pressed={ui.mode === "whatif"} onclick={() => setMode("whatif")}>{msg.mode.whatif}</button>
@@ -200,7 +199,7 @@ function chooseRun(v) {
 	</div>
 
 	<div class="grp">
-		<div class="lab"><span id="cty-l">{msg.side.country}</span><small>{msg.side.regions(meta.countries.length)}</small></div>
+		<div class="lab"><span id="cty-l">{msg.side.country}</span></div>
 		<CountryBox {meta} labelledby="cty-l" />
 	</div>
 
@@ -222,7 +221,7 @@ function chooseRun(v) {
 	</div>
 
 	<div class="grp">
-		<div class="lab"><span id="rail-l">{msg.side.sections}</span><small>{msg.side.sectionsShare(whatif)}</small></div>
+		<div class="lab"><span id="rail-l">{msg.side.sections}</span></div>
 		<Rail {sum} labelledby="rail-l" />
 	</div>
 

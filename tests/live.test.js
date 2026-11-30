@@ -294,8 +294,8 @@ test("the custom panel's code loads on demand, and only it contacts the job API"
 
 test("unreachableMessage: a network failure reads as offline, an HTTP error keeps its detail", () => {
 	const offline = unreachableMessage("http://127.0.0.1:8020", new TypeError("Failed to fetch"));
-	assert.match(offline, /^Live job API not reachable \(offline\)/);
-	assert.match(offline, /precomputed runs are unaffected/);
+	assert.match(offline, /^Could not reach the job API at http:\/\/127\.0\.0\.1:8020/);
+	assert.match(offline, /Precomputed scenarios still work/);
 	assert.doesNotMatch(offline, /Failed to fetch/);
 	const http = unreachableMessage("http://127.0.0.1:8020", new Error("503: Service Unavailable"));
 	assert.match(http, /^Job API at http:\/\/127\.0\.0\.1:8020 answered with an error: 503/);

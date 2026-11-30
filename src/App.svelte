@@ -206,12 +206,6 @@ function setMode(mode) {
 	ui.s = 1;
 	if (mode === "whatif") return shown?.live ? play() : showRun(ui.run);
 }
-// the cue button goes with Flows: the headline takes focus once What if… has drawn
-function cueToWhatif() {
-	Promise.resolve(setMode("whatif"))
-		.then(tick)
-		.then(() => document.getElementById("headline")?.focus());
-}
 function setRun(run) {
 	stop();
 	ui.run = run;
@@ -309,17 +303,7 @@ $effect(() => {
 			{#if ignored !== null}<span class="pill fail" title={msg.app.ignored("data", ignored)}>{msg.app.ignored("data", ignored)}</span>{/if}
 			{#if refusedApi !== null}<span class="pill fail" title={msg.app.ignored("api", refusedApi)}>{msg.app.ignored("api", refusedApi)}</span>{/if}
 			{#if data}
-				<Basis {data} {live} {away} />
-				{#if live}
-					<button type="button" class="pill live" onclick={() => (ui.panel = "method")}>{live.source.pill}</button>
-				{:else if verified}
-					<button type="button" class="pill ok" onclick={() => (ui.panel = "method")} aria-label={msg.app.checkedLabel}>
-						<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M4.8 8.3l2.1 2.1 4.3-4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-						{msg.app.checked}
-					</button>
-				{:else}
-					<button type="button" class="pill unverified" onclick={() => (ui.panel = "method")}>{msg.app.unchecked(flag?.synthetic)}</button>
-				{/if}
+				<Basis {data} {live} {verified} {flag} {away} />
 			{/if}
 			<span class="icons">{@render tools()}</span>
 		</div>
@@ -332,7 +316,6 @@ $effect(() => {
 		<main class="main" id="app" tabindex="-1" inert={ui.panel !== null}>
 			<Sentence {data} {meta} {sum} {whatif} {text} />
 			<Strip {meta} {sum} {conts} {worldCard} {whatif} {extent} />
-			{#if ui.mode === "flows"}<p class="whatif-cue"><button type="button" onclick={() => cueToWhatif()}>{msg.app.cue} <span aria-hidden="true">→</span> {msg.mode.whatif}</button></p>{/if}
 			<FlowMap {meta} {sum} {whatif} {extent} {play} {stop} {loadingRun} {retry} />
 		</main>
 		<Details {data} {meta} {sum} {mirror} {whatif} {run} {text} {live} />

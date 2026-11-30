@@ -31,8 +31,9 @@ test("synthetic data renders the map, sentence and method under a banner", async
 	await expect(page.locator("#headline")).toContainText("Germany");
 	await expect(page.locator(".bands path").first()).toBeVisible();
 	await expectNoAxeViolations(page);
-	await expect(page.getByRole("button", { name: /^Checks passed/ })).toHaveCount(0);
-	await page.getByRole("button", { name: "Checks unavailable: test data" }).click();
+	await expect(page.locator("#status .pill.ok")).toHaveCount(0);
+	await page.getByRole("button", { name: /Checks unavailable: test data/ }).click();
+	await page.getByRole("button", { name: "Method and checks" }).click();
 	await expect(page.locator("#tab-method")).toHaveAttribute("aria-selected", "true");
 	await expect(page.locator("#provenance dt").first()).toHaveText("data_kind", { useInner: true });
 });
@@ -62,7 +63,7 @@ test("What if… leads with the world's change, the same figure the run list giv
 	// the run list's "world −x Mt" for the chosen run
 	await expect(page.locator(".run.chosen:not(.live-card)")).toContainText(`world ${figure}`);
 	// the region split still names the selected country and keeps its five cells
-	await expect(page.locator(".regions .gl")).toContainText("’s change, by where it is released");
+	await expect(page.locator(".regions .gl")).toContainText("’s change, by where emissions are released");
 	await expect(page.locator(".kpis.k5 .kpi")).toHaveCount(5);
 });
 
@@ -687,7 +688,7 @@ test("the basis pill says where the numbers come from, and Escape returns to it"
 	await pop.getByRole("button", { name: "Method and checks" }).click();
 	await expect(pop).toHaveCount(0);
 	await expect(page.locator("#tab-method")).toHaveAttribute("aria-selected", "true");
-	await expect(page.locator("#checks")).toContainText("The flows the map draws add up to the engine's country totals");
+	await expect(page.locator("#checks")).toContainText("stored float32 map flows hold producer totals within 1e-6");
 	// Details holds no footer of its own; Method keeps the reproduction details
 	await expect(page.locator(".pan footer")).toHaveCount(0);
 	await expect(page.locator("#provenance-panel")).toBeAttached();
@@ -917,7 +918,7 @@ test("on a phone the touch targets are 44 px, the rail tabs 36 px and 44 px apar
 			return { name: (e.textContent ?? "").trim().slice(0, 30), ok: at(-21) && at(21) };
 		}),
 	);
-	expect(reach.length).toBeGreaterThan(2);
+	expect(reach.length).toBeGreaterThanOrEqual(2);
 	for (const r of reach) expect(r.ok, `hit area of ${r.name}`).toBe(true);
 	// the author link is 44 px tall; WebKit gives the pill below it the last pixel
 	const author = await page.locator(".brand .by a").evaluate((e) => {
@@ -1273,32 +1274,16 @@ test("World's country entry has no code, and its words follow the indicator and 
 	await expect(page.locator(".main .wstrip .regions .gl")).toContainText("where the jobs serve consumption");
 	await page.goto(`${FIXTURE}&region=world&panel=method`);
 	await expect(page.locator("#tp-method")).toContainText(
-		"With Consumption, World colours each region by where emissions are released. With Production, it colours each region by where the final demand is.",
+		"World totals both (coloured by where emissions are released in Consumption, or where final demand is in Production).",
 	);
 });
 
-test("Flows says in plain words what the numbers are, and points to What if… once", async ({ page }) => {
+test("clicking a summary card opens the Sankey & table details panel", async ({ page }) => {
 	await page.goto(FIXTURE);
 	await ready(page);
-	const cue = page.locator(".main .direction-cue");
-	await expect(cue).toHaveText(/^Where .+ to make what .+ consumes\.$/);
-	// the sidebar no longer repeats the line
-	await expect(page.locator("#side .hint").filter({ hasText: "to make what" })).toHaveCount(0);
-	await page.goto(`${FIXTURE}&dir=out`);
-	await ready(page);
-	await expect(page.locator(".main .direction-cue")).toHaveText(/^Where what .+ makes is consumed\.$/);
-	await page.goto(`${FIXTURE}&region=world`);
-	await ready(page);
-	await expect(page.locator(".main .direction-cue")).toHaveText(/^Colours the map by where /);
-	// the link opens What if… and both lines go
-	const link = page.getByRole("button", { name: "See what one change does What if…" });
-	await expect(link).toBeVisible();
-	await link.click();
-	await expect(page).toHaveURL(/mode=whatif/);
-	// the button goes with Flows: the headline takes focus once What if… has drawn
-	await expect(page.locator("#headline")).toBeFocused();
 	await expect(page.locator(".main .direction-cue")).toHaveCount(0);
-	await expect(page.getByRole("button", { name: /^See what one change does/ })).toHaveCount(0);
+	await page.locator(".kpis.k3 .kpi-btn").first().click();
+	await expect(page.locator("#tab-sankey")).toHaveAttribute("aria-selected", "true");
 	await expectNoAxeViolations(page);
 });
 

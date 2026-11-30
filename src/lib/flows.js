@@ -99,13 +99,6 @@ export function wording(id) {
 	return WORDING[id];
 }
 
-// The plain line under the Flows sentence: what the direction shows, for the country in view.
-export function directionHint(meta, who, dir, id) {
-	const w = wording(id);
-	if (who === WORLD) return msg.hintWorld(dir === "in" ? w.source : w.consumed);
-	return dir === "in" ? msg.hintIn(w.source, theName(meta, who)) : msg.hintOut(theName(meta, who));
-}
-
 // [number, unit] for an amount in the indicator's display unit; ref picks the
 // unit (jobs, thousand or million jobs), so numbers that share one unit pass their largest.
 export function amount(v, id, ref = v) {

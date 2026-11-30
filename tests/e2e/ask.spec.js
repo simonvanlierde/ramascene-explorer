@@ -70,7 +70,7 @@ test("a question becomes a what-if the browser engine runs, then a view change",
 	await expect(page.locator("#ask-levers li")).toHaveText([
 		"Motor vehicles, trailers and semi-trailers, made in Europe, used by Y: Final Consumption in Europe: −20%",
 	]);
-	await expect(page.locator("#status .pill.live")).toHaveText("Custom run: not covered by checks");
+	await expect(page.locator("#status .pill.live")).toContainText("computed in this browser · not forecasts");
 	// the link keeps only the view and ?ask=, never the custom run
 	const query = new URL(page.url()).searchParams;
 	expect([...query.keys()].sort()).toEqual(["ask", "mode", "scenario"]);
@@ -266,14 +266,17 @@ test("a run the Custom form starts clears the last answer", async ({ page, isMob
 test("an answer that lands while a Custom form run computes is cleared too", async ({ page, isMobile }) => {
 	needData();
 	test.setTimeout(120_000);
-	let release;
-	const held = new Promise((resolve) => {
-		release = resolve;
+	const modelReply = Promise.withResolvers();
+	const matrixReads = Promise.withResolvers();
+	// Hold the reads before the form can prefetch them.
+	await page.route("**/browser-engine/store-*/**", async (route) => {
+		await matrixReads.promise;
+		await route.continue();
 	});
 	const none = { action: "none", indicator: null, region: null, levers: [], reply: "That is not about the map." };
 	await page.route(`${MODEL}/models`, (route) => route.fulfill({ json: { data: [{ id: "test-model" }] } }));
 	await page.route(`${MODEL}/chat/completions`, async (route) => {
-		await held;
+		await modelReply.promise;
 		await route.fulfill({ json: { choices: [{ message: { content: JSON.stringify(none) } }] } });
 	});
 	await openAsk(page, isMobile);
@@ -282,8 +285,12 @@ test("an answer that lands while a Custom form run computes is cleared too", asy
 	await page.locator("#live-open").click();
 	await expect(page.locator("#live-run")).toBeEnabled({ timeout: 60_000 });
 	await page.locator("#live-run").click();
-	release();
-	await expect(page.locator("#ask-go")).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
+	await expect(page.locator("#live-state")).toContainText("Computing the scenario");
+	modelReply.resolve();
+	await expect(page.locator("#ask-go")).toHaveAttribute("aria-disabled", "false", { timeout: 60_000 });
+	await expect(page.locator("#ask-answer")).toHaveText("");
+	await expect(page.locator("#live-state")).toContainText("Computing the scenario");
+	matrixReads.resolve();
 	await expect(page.locator("#live-state")).toContainText("Computed in this browser in", { timeout: 90_000 });
 	await expect(page.locator("#ask-answer")).toHaveText("");
 });

@@ -38,11 +38,13 @@ test("a browser scenario draws its own flows without a job server", async ({ pag
 	await expect(page.locator("#status .basis")).toContainText("computed in this browser");
 	// one name for a custom run: the card, the header pills and the sidebar count
 	await expect(page.locator("#live .live-card")).toContainText("Computed in this browser");
-	await expect(page.locator("#status .pill.live")).toHaveText("Custom run: not covered by checks");
+	await expect(page.locator("#status .pill.live")).toContainText("computed in this browser · not forecasts");
 	await expect(page.locator("#status")).not.toContainText("Browser method");
 	await expect(page.locator("#side .lab.sub small")).toHaveText("Custom scenario shown");
 	await expect(page.locator(".bands path").first()).toBeVisible();
 	await page.locator("#status .pill.live").click();
+	await expect(page.locator("#basis-pop")).toContainText("Custom run: not covered by checks");
+	await page.getByRole("button", { name: "Method and checks" }).click();
 	await expect(page.locator(".ph")).toContainText("It does not include this custom result.");
 	// the totals by region are in Details, not in the sidebar
 	await expect(page.locator(".pan #live-table tbody tr")).toHaveCount(49);
@@ -109,7 +111,7 @@ test("two levers run as one scenario, and Remove hands focus to a sensible field
 	await expect(page.locator("#live-product-2")).toBeFocused();
 	await expect(page.locator("#live-product-2")).toHaveValue("180");
 	await expect(page.locator("#live-change-2")).toHaveValue("-20");
-	await expect(page.locator("#live-overlap")).toContainText("same input or spending multiply");
+	await expect(page.locator("#live-overlap")).toContainText("same flow multiply");
 	// the sheet's sticky header must not cover the previous change's buttons
 	await expectNoAxeViolations(page);
 	await page.locator("#live-change-2").fill("-30");

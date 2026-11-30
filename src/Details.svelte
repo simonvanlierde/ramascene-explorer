@@ -355,7 +355,6 @@ async function copyLink() {
 			<p>{msg.meaning.whatif}</p>
 			<p>{msg.meaning.method(data.provenance.dataset.name, data.base_year)}</p>
 			<p>{msg.meaning.units}</p>
-			<p>{msg.meaning.start}</p>
 		</section>
 		{#if live}
 			<section class="part" aria-labelledby="live-provenance-heading">
