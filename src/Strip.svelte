@@ -36,23 +36,23 @@ const regionUnit = $derived(amount(regionRef, ui.indicator)[1]);
 
 {#if !whatif && !isWorld}
 	<div class="kpis k3">
-		<div class="kpi">
+		<button type="button" class="kpi kpi-btn" onclick={() => (ui.panel = "sankey")} title={msg.map.detailsFor(name)}>
 			<div class="kl">{wording(ui.indicator).total[ui.dir]}</div>
 			<div class="kv num">{total[0]}<small>{total[1]}</small></div>
 			<div class="ks">{sections}, 2011</div>
-		</div>
-		<div class="kpi">
+		</button>
+		<button type="button" class="kpi kpi-btn" onclick={() => (ui.panel = "sankey")} title={msg.map.detailsFor(name)}>
 			<div class="kl">{ui.dir === "in" ? msg.strip.abroad : msg.strip.forAbroad}</div>
 			<div class="kv num">{share(sum.total - sum.home, sum.total)}</div>
 			<div class="ks">{msg.strip.outside(abroad.join(" "), nameIn)}</div>
-		</div>
-		<div class="kpi">
+		</button>
+		<button type="button" class="kpi kpi-btn" onclick={() => (ui.panel = "sankey")} title={msg.map.detailsFor(name)}>
 			<div class="kl">{msg.strip.largest}</div>
 			<div class="kv num">{largest[0]}<small>{largest[1]}</small></div>
 			<div class="ks">
 				{#if k != null}{ui.dir === "in" ? `${placeName(meta, k)} → ${name}` : `${name} → ${placeName(meta, k)}`} · {share(sum.vals[k], sum.total)}{:else}{msg.strip.noneAbroad}{/if}
 			</div>
-		</div>
+		</button>
 	</div>
 {:else}
 	<div class="wstrip">

@@ -43,7 +43,7 @@
   --shadow-overlay: -18px 0 40px -26px rgb(31 42 51 / 35%);
   --shadow-sheet: 0 -18px 40px -20px rgb(31 42 51 / 40%);
   --shadow-dock: 0 -8px 24px -16px rgb(31 42 51 / 30%);
-  --side: 272px;
+  --side: 340px;
   --rail-min: 20px; /* with the 4 px gap, 24 px between tab centres (WCAG 2.2 target size) */
   --rail-share: 180px;
   --top: 48px;
@@ -274,14 +274,32 @@ pre {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* the two trust pills that open Method sit on Tint, so they read as buttons */
+/* the merged trust pill: calm tint on verified/live, red on synthetic/failed */
 .pill.ok,
 .pill.live {
   color: var(--ink);
   background: var(--tint);
   border-color: var(--control-border);
+}
+.pill.basis .chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok);
   font-weight: 700;
   flex: none;
+  padding-left: 6px;
+  border-left: 1px solid var(--control-border);
+}
+.pill.unverified .chk {
+  color: var(--danger);
+  border-left-color: currentColor;
+}
+.basis-pop .basis-status {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
 }
 .pill.unverified {
   color: var(--danger);
@@ -306,6 +324,11 @@ button.pill:hover {
 
 /* Beside a refused link's pills the rest of the header no longer fits one row: there it wraps,
    and the page below starts under the taller header (App measures it). */
+@media (min-width: 1101px) {
+  .shell:has(#live-body:not([hidden])) {
+    --side: 400px;
+  }
+}
 @media (min-width: 761px) {
   .shell:has(.top .pill.fail) {
     --top: var(--header-h, 48px);
@@ -762,8 +785,7 @@ button.pill:hover {
 }
 .main > .hl,
 .main > .kpis,
-.main > .wstrip,
-.main > .whatif-cue {
+.main > .wstrip {
   flex: none;
 }
 .main.solo {
@@ -824,12 +846,6 @@ button.pill:hover {
 }
 .hl b {
   font-weight: 600;
-}
-/* the plain reading of the direction, once, under the Flows sentence */
-.hl .direction-cue {
-  margin: 6px 0 0;
-  font: 400 14px / 1.45 var(--sans);
-  color: var(--mut);
 }
 .hl .u {
   white-space: nowrap;
@@ -910,6 +926,14 @@ button.pill:hover {
   display: grid;
   gap: 1px;
   min-width: 0;
+  text-align: left;
+}
+.kpi.kpi-btn {
+  width: 100%;
+}
+.kpi.kpi-btn:hover {
+  border-color: var(--control-border);
+  background: var(--selected-fill);
 }
 .kpi .kl {
   font-size: 12px;
@@ -953,23 +977,6 @@ button.pill:hover {
 /* the largest cell carries the weight, so the eye lands on it first */
 .kpis.k5 .kpi.lead .kv {
   font-weight: 700;
-}
-/* a quiet pointer from the Flows strip to What if… */
-.whatif-cue {
-  margin: 0;
-  font-size: 13px;
-}
-.whatif-cue button {
-  min-height: 24px;
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  color: var(--mut);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 .kpis.k5 .kpi {
   padding: 9px 11px;
@@ -1155,9 +1162,10 @@ svg.map.live .rg {
   background: var(--self);
 }
 .sel-chip button {
-  height: 24px;
-  padding: 0 9px;
-  background: var(--tint);
+  height: 26px;
+  padding: 0 10px;
+  background: var(--slate);
+  color: var(--on-fill);
   font-weight: 600;
   font-size: 12px;
   display: flex;
@@ -1165,7 +1173,7 @@ svg.map.live .rg {
   gap: 5px;
 }
 .sel-chip button:hover {
-  background: var(--tint-hover);
+  background: var(--ink);
 }
 .mtr {
   position: absolute;
@@ -1933,7 +1941,7 @@ details.more summary {
 /* --- tablets: the same layout, a narrower sidebar and denser numbers ------------- */
 @media (max-width: 1100px) {
   :root {
-    --side: 240px;
+    --side: 280px;
   }
   .kpis.k5 .kv {
     font-size: 17px;
@@ -2067,8 +2075,20 @@ details.more summary {
     padding: 0 8px;
     font-size: 12px;
   }
-  .top .pill.ok svg {
+  .top .pill.ok .chk {
     display: none;
+  }
+  .top .pill.unverified {
+    height: auto;
+    min-height: 32px;
+    padding: 4px 10px;
+    white-space: normal;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .top .pill.unverified .chk {
+    border-left: 0;
+    padding-left: 0;
   }
   .top .pill.gh {
     width: 44px;
@@ -2176,8 +2196,7 @@ details.more summary {
     border-radius: 0 0 8px 8px;
   }
   .kpis,
-  .wstrip,
-  .whatif-cue {
+  .wstrip {
     order: 3;
   }
   .wstrip {

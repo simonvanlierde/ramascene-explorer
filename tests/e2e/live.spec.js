@@ -199,8 +199,10 @@ test("a live run never inherits the published calculation checks", async ({ page
 	await page.locator("#live-run").click();
 	await expect(page.locator("#status .basis")).toContainText("computed by the job API");
 	await expect(page.locator("#status .pill.ok")).toHaveCount(0);
-	await expect(page.locator("#status .pill.live")).toHaveText("Live job: not covered by checks");
+	await expect(page.locator("#status .pill.live")).toHaveCount(1);
 	await page.locator("#status .pill.live").click();
+	await expect(page.locator("#basis-pop")).toContainText("Live job: not covered by checks");
+	await page.getByRole("button", { name: "Method and checks" }).click();
 	await expect(page.locator("#tab-method")).toHaveAttribute("aria-selected", "true");
 	// the flow check covers the precomputed flows, not the job's
 	await expect(page.locator("#checks")).toBeVisible();
@@ -219,6 +221,7 @@ test("a live run never inherits the published calculation checks", async ({ page
 	await page.getByRole("button", { name: "Flows, 2011" }).first().click();
 	await expect(page.locator("#status .pill.ok")).toHaveCount(1);
 	await page.locator("#status .pill.ok").click();
+	await page.getByRole("button", { name: "Method and checks" }).click();
 	await expect(page.locator("#verification")).not.toContainText(
 		"These checks cover the published scenarios, not the custom run on screen.",
 	);
@@ -240,7 +243,7 @@ test("the change field holds to the job API's range", async ({ page }) => {
 	const change = page.locator("#live-change");
 	await expect(change).toHaveAttribute("min", "-50");
 	await expect(change).toHaveAttribute("max", "50");
-	await expect(page.locator("#live-change-h")).toContainText("Range: −50 to +50%.");
+	await expect(page.locator("#live-change-h")).toContainText("(−50 to +50%)");
 	await change.fill("-60");
 	await page.locator("#live-run").click();
 	expect(await change.evaluate((el) => el.validity.rangeUnderflow)).toBe(true);
@@ -278,7 +281,7 @@ test("an unreachable job API says so, and Try again reconnects", async ({ page }
 	const dock = page.locator(".dock .filters");
 	if (await dock.isVisible()) await dock.click();
 	await page.locator("#live-open").click();
-	await expect(page.locator("#live-state")).toContainText("not reachable");
+	await expect(page.locator("#live-state")).toContainText("Could not reach");
 	await expect(page.locator("#live-form")).toBeHidden();
 	await page.unroute(`${API}/catalog`);
 	await page.route(`${API}/catalog`, (route) => route.fulfill({ json: catalog }));

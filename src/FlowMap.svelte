@@ -324,7 +324,7 @@ function turnTo(ll) {
 $effect(() => {
 	if (shapes.length && ui.globe && ui.who !== WORLD && rot[0] === 0 && rot[1] === 0) rot = facing(shapes[ui.who].at);
 });
-const pick = (k) => (ui.who = k);
+const pick = (k) => (k === ui.who ? (ui.panel = "sankey") : (ui.who = k));
 
 // --- zoom ----------------------------------------------------------------------
 // Keeps the flat map covering the view: at zoom k it may move (k - 1) half-views.
@@ -760,7 +760,7 @@ const unit = $derived(wording(ui.indicator).unit);
 					<div class="sb">{#each tipText.secs as [q, x] (q)}<i style="width:{(x / tipText.v) * 100}%;background:{SECTION_COLOURS[q]}"></i>{/each}</div>
 					<span class="sw" style="background:{SECTION_COLOURS[tipText.secs[0][0]]}"></span>{msg.map.largest(SECTION_SHORT[tipText.secs[0][0]], share(tipText.secs[0][1], tipText.v))}
 				{/if}
-				<br /><span class="hint">{msg.map.click}</span>
+				<br /><span class="hint">{tip.k === ui.who ? msg.map.clickDetails : msg.map.click}</span>
 			</div>
 		{/if}
 	</div>

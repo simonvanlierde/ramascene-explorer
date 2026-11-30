@@ -6,8 +6,10 @@ import { msg } from "./lib/messages.js";
 import { ui } from "./view.svelte.js";
 
 // live: {source, rows, …} for a run that is not precomputed, else null
+// verified: true when every published run passed every check and no custom run is on screen
+// flag: banner(data), for distinguishing synthetic test data from a failed check
 // away: the attributes for links to other sites
-let { data, live, away = {} } = $props();
+let { data, live, verified = false, flag = null, away = {} } = $props();
 
 const p = $derived(data.provenance);
 const d = $derived(p.dataset);
@@ -41,8 +43,27 @@ function toMethod() {
      Safari does not focus a clicked button or link (relatedTarget is null), so a click
      closes it only from outside, by the pointerdown above. -->
 <span class="basis-w" onfocusout={(e) => open && e.relatedTarget && !e.relatedTarget.closest(".basis-w") && close(false)}>
-	<button type="button" class="pill basis" bind:this={pill} aria-expanded={open} aria-controls="basis-pop" onclick={toggle}>
-		<span class="ds">{d.name} · {data.base_year} ·{" "}</span><span class="cav">{live ? msg.basis.liveCaveat(live.source.status) : msg.basis.caveat}</span>
+	<button
+		type="button"
+		class="pill basis"
+		class:ok={verified}
+		class:live={Boolean(live)}
+		class:unverified={!live && !verified}
+		bind:this={pill}
+		aria-expanded={open}
+		aria-controls="basis-pop"
+		onclick={toggle}
+	>
+		{#if live}
+			<span class="ds">{d.name} · {data.base_year} ·{" "}</span><span class="cav">{msg.basis.liveCaveat(live.source.status)}</span>
+		{:else}
+			<span class="ds">{d.name} · {data.base_year} ·{" "}</span><span class="cav">{msg.basis.caveat}</span>
+			{#if verified}
+				<span class="chk"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M4.8 8.3l2.1 2.1 4.3-4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>{msg.app.checked}</span>
+			{:else}
+				<span class="chk">{msg.app.unchecked(flag?.synthetic)}</span>
+			{/if}
+		{/if}
 		<svg class="chev" width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
 	</button>
 	{#if open}
@@ -56,6 +77,7 @@ function toMethod() {
 		>
 			{#if live}
 				<p class="bt" id="basis-title">{msg.basis.thisRun(live.source.status)}</p>
+				<p class="basis-status">{live.source.pill}</p>
 				<dl>
 					{#each liveRows as [term, desc]}<dt>{term}</dt><dd>{desc}</dd>{/each}
 				</dl>
