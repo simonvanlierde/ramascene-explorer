@@ -83,10 +83,10 @@ const en = {
 				at: "Released here",
 				here: "Released here to make",
 				own: (n) => `What ${n} releases`,
-				is: "it is released",
+				is: "emissions are released",
 			},
 			total: { in: "Consumption footprint", out: "Emissions released" },
-			consumed: "it is consumed",
+			consumed: "final demand is",
 			unit: "Mt CO₂-eq",
 			in: {
 				verb: " consumption was linked to",
@@ -135,10 +135,10 @@ const en = {
 				at: "Extracted here",
 				here: "Extracted here to make",
 				own: (n) => `What ${n} extracts`,
-				is: "it is extracted",
+				is: "metal ores are extracted",
 			},
 			total: { in: "Ores behind consumption", out: "Ores extracted here" },
-			consumed: "it is consumed",
+			consumed: "final demand is",
 			unit: "Mt",
 			in: {
 				verb: " consumption required",
@@ -240,7 +240,7 @@ const en = {
 		zoomOut: "Zoom out",
 		resetZoom: "Reset zoom",
 		noteRun: (world, pct) =>
-			`${world ? "Each region’s colour is the % change in its total" : "Bands keep their 2011 width. The colour of each band and country is the % change in its flow"} in this run, drawn ${pct}% of the way from the 2011 baseline. The slider blends the two; it is not a timeline. An engine run on 2011 data, not a forecast.`,
+			`${world ? "Each region’s colour is the % change in its total" : "Bands keep their 2011 width. The colour of each band and country is the % change in its flow"} in this scenario, shown ${pct}% of the way from the 2011 baseline. The slider blends baseline and scenario; it is not a timeline. This is a 2011 scenario, not a forecast.`,
 		noteWorld: (unit, where) => `Colour: ${unit} per region, by where ${where}.`,
 		noteBands: (n, what, unit, section) =>
 			`Bands: the ${n} largest flows ${what}${section === null ? "" : `, ${section} only`}; width shows ${unit}. Colour: ${unit} per region.`,
@@ -294,11 +294,11 @@ const en = {
 		flows: (source) =>
 			`The map follows supply chains from final demand, what households, governments and investors buy, back to the industries where ${source}. Consumption adds up the flows behind final demand in the selected country or region, wherever they happen. Production adds up the flows that happen there, wherever the demand is. World adds up every region, so both directions give the same total. With Consumption, World colours each region by where ${source}. With Production, it colours each region by where the final demand is.`,
 		whatif:
-			"What if… shows how changes in one place ripple through supply chains worldwide. Each change alters the spending on one product, or the input of one product per unit of output, and the model recalculates every supply chain. Prices and all other input requirements stay fixed, and nothing replaces what is cut, so there is no substitution or rebound. These are scenarios for the 2011 economy, not forecasts.",
+			"What if… shows how a change in one place spreads through global supply chains. Each change scales spending on a product, or an industry’s input per euro of output, and recalculates every supply chain. Prices and all other inputs stay fixed, and nothing replaces what is cut, so there is no substitution or rebound. These are scenarios for the 2011 economy, not forecasts.",
 		method: (dataset, year) =>
-			`Method: RaMa-Scene calculates these links with a demand-pull Leontief input–output model, using ${dataset} for ${year}. A scenario scales the selected technical coefficients or final demand, then recalculates every supply chain: a change to coefficients updates the Leontief inverse, and a change to final demand reuses it.`,
+			`Method: RaMa-Scene uses a demand-pull Leontief input–output model on monetary ${dataset} (${year}). A scenario scales an industry’s inputs per euro of output (technical coefficients) or final demand, then recalculates every supply chain. Changing coefficients updates the Leontief inverse; changing final demand reuses it.`,
 		units:
-			"GHG means greenhouse-gas emissions, measured in megatonnes of CO₂-equivalent. Metal ores are measured in megatonnes extracted. Employment counts people employed who are attributed to the selected demand. The label “jobs” does not mean full-time equivalents or net job creation.",
+			"GHG means greenhouse-gas emissions, measured in megatonnes of CO₂-equivalent. Metal ores are measured in megatonnes extracted. Employment counts the people employed to meet the selected demand. The label “jobs” does not mean full-time equivalents or net job creation.",
 		start:
 			"Choose a country, follow its consumption footprint on the map, then try a published scenario in What if… to compare it with the baseline.",
 	},
@@ -310,15 +310,16 @@ const en = {
 		dataset: (d) =>
 			`${d.name} (${(d.creators ?? []).join(", ")}; Zenodo ${d.version}, ${d.published}) · doi:${d.doi} · EXIOBASE year ${d.year}, files *_${d.file_suffix}.npy`,
 		reference: (tolerance) =>
-			`For the unchanged 2011 economy, the engine reproduces the Octave reference files shipped with RaMa-Scene (routes two and four; value added and GHG), ${tolerance}.`,
+			`For the unchanged 2011 economy, the engine reproduces RaMa-Scene’s Octave reference outputs (baseline value added and GHG; routes 2 and 4), ${tolerance}.`,
 		independent: (values, runs, indicators, regions) =>
-			`${values} world-region totals from the engine match a separate sum, B·L·ΣY (indicator intensities, supply-chain requirements, final demand), within relative 1e-9. They cover ${runs} runs, counting the baseline and the 0% control, × ${indicators} indicators × ${regions} world regions. The sum uses the engine’s own L, so it checks the aggregation, not the inverse. The cross-engine comparison in the source code checks the inverse with pymrio.`,
+			`${values} world-region totals from the engine match a separate sum, B·(L·ΣY) (indicator intensities, supply-chain requirements, final demand), within relative 1e-9. They cover ${runs} runs, counting the baseline and the 0% control, × ${indicators} indicators × ${regions} world regions. The sum uses the engine’s own L, so it checks the aggregation, not the inverse. Offline scripts in the source code check L against pymrio (not run in CI).`,
 		control:
 			"A 0% change through the same modified-coefficient path returns the baseline. It tests that path, not the solver.",
 		direction: (skipped) =>
 			"Every published scenario changes at least one indicator total. Reductions do not raise totals for indicators with non-negative inputs" +
 			(skipped.length ? ` (rise check skipped for indicators ${skipped.join(", ")}).` : "."),
-		flows: "The flows the map draws add up to the engine's country totals within relative 1e-9.",
+		flows:
+			"Before float32 storage, the baseline and five named runs’ flows match the engine’s country totals within relative 1e-9; stored float32 map flows hold producer totals within 1e-6.",
 		excluded: (n) => `${n} excluded`,
 		passed: "Passed",
 		notPassed: "Not passed",
@@ -331,7 +332,7 @@ const en = {
 		details: "Data and reproduction details",
 		failedNote: "Excluded from this page, with the recorded reason:",
 		parametersNote:
-			"Exact RaMa-Scene parameters (model_details). IDs refer to the engine catalogue; techChange is a percentage:",
+			"Raw RaMa-Scene parameters (model_details). Numeric IDs refer to the engine catalogue; techChange is a percentage:",
 	},
 
 	// --- shared by several parts of the page -------------------------------------------
@@ -364,7 +365,7 @@ const en = {
 		when: (year, scope) => `in ${year}${scope};`,
 		mostIn: ", most in",
 		ifStart: (year) => `In the ${year} economy, if`,
-		aChange: "; a change of",
+		aChange: ", a change of",
 		largest: (out) => `The largest change ${out ? "was linked to consumption in" : "occurred in"}`,
 		abroadToo: ", and abroad in",
 		noChange: "No change at the displayed precision",
@@ -399,7 +400,7 @@ const en = {
 		liveCaveat: (status) => `${status} · not forecasts`,
 		thisRun: (status) => `This run: ${status}`,
 		liveNote: (year) =>
-			`A custom scenario for the ${year} economy, not a forecast. The published scenarios' checks do not cover it.`,
+			`A custom scenario for the ${year} economy, not a forecast. The published scenarios’ checks do not cover it.`,
 		title: "Where these numbers come from",
 		model: "Demand-pull Leontief input–output model",
 		note: (year) =>
@@ -410,7 +411,7 @@ const en = {
 
 	// --- the page frame: header, dock and the states before the map --------------------
 	app: {
-		notReady: "the precomputed flows are not loaded, so the page has no layout for them",
+		notReady: "the baseline map flows are not loaded yet",
 		allSections: "all sections",
 		someSections: (n) => `${n} of 15 sections`,
 		formGone:
@@ -509,7 +510,7 @@ const en = {
 	form: {
 		removed: (n) => `Change ${n} removed.`,
 		busy: "A scenario is already running. Wait for it to finish, then try again.",
-		reloading: "The scenario data is loading again; try again.",
+		reloading: "The scenario data is reloading. Try again in a moment.",
 		broad: (why) => `This selection is ${why}`,
 		allProducts: "All products",
 		download: (mb) => `This selection downloads about ${mb} MB of data.`,
@@ -539,9 +540,9 @@ const en = {
 		open: "Set up",
 		status: (status) => `Results are ${status}.`,
 		browserIntro:
-			"Changes to the 2011 economy, against the published baseline. This form's changes are computed in this browser and are not sent to a server.",
+			"Change the 2011 economy and compare it with the published baseline. Calculations run in your browser; nothing is sent to a server.",
 		apiIntro:
-			"Changes to the 2011 economy, sent to the job API named in the page address and computed by the RaMa-Scene engine while you wait (a few seconds; one job runs at a time). The result is compared with the baseline computed in the same job.",
+			"Your changes are sent to the job API in the page address and run on the RaMa-Scene engine (a few seconds; one job runs at a time). Results are compared with the baseline from the same job.",
 		lever: (n) => `Change ${n}`,
 		product: "Product",
 		origin: "Produced in",
@@ -564,7 +565,7 @@ const en = {
 		rephrase: ". Rephrase the question and ask again.",
 		noData: "the scenario data did not load. Open Custom scenario, use Try again if it shows, then ask again",
 		nothing: "Nothing was run, and the map is unchanged.",
-		noAction: "the model's answer had no action this page can run. Ask again, in other words",
+		noAction: "the model’s answer had no action this page can run. Ask again, in other words",
 		title: "Ask in plain words",
 		who: (base) =>
 			`Your question is sent to the model at ${base}, which only picks the changes to make. The engine in this page computes every number.`,
@@ -580,8 +581,7 @@ const en = {
 	// --- custom scenarios on the job API, and the form's own checks --------------------
 	live: {
 		status: "computed by the job API",
-		offline: (api) =>
-			`Live job API not reachable (offline): nothing answers at ${api}. The precomputed runs are unaffected.`,
+		offline: (api) => `Could not reach the job API at ${api}. Precomputed scenarios still work.`,
 		apiError: (api, error) => `Job API at ${api} answered with an error: ${error}`,
 		noChange: "add at least one change",
 		notFinite: "the change must be a finite number (percent)",
@@ -593,7 +593,7 @@ const en = {
 		unknown: "(unknown)",
 		dataset: (d) => `${d.name} · doi:${d.doi} · EXIOBASE year ${d.year}, files *_${d.file_suffix}.npy`,
 		reference: (v) =>
-			`Octave reference, on this job's matrices: ${v.passed ? "passed" : "not passed"} (${v.values} values, ${v.tolerance})`,
+			`Octave reference, on this job’s matrices: ${v.passed ? "passed" : "not passed"} (${v.values} values, ${v.tolerance})`,
 		noReference: "not requested for this job (it reproduces only for a 0% change)",
 		finalDemand: "Final demand",
 		// catalogue names too long for the form's pickers
@@ -612,7 +612,7 @@ const en = {
 			`${users}${where} required ${Math.abs(change)}% ${change < 0 ? "less" : "more"} ${product}${origin} per unit of output`,
 		pill: "Live job: not covered by checks",
 		heading: "This run: computed live",
-		note: "The calculation checks below cover the published scenarios, not this job. The map shows a job the job API computed while you waited, against the baseline from the same job.",
+		note: "The calculation checks below cover the published scenarios, not this run. The map shows a live run from the job API, compared with its own baseline.",
 	},
 
 	// --- custom scenarios computed in the browser --------------------------------------

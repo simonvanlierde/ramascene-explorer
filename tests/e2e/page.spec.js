@@ -62,7 +62,7 @@ test("What if… leads with the world's change, the same figure the run list giv
 	// the run list's "world −x Mt" for the chosen run
 	await expect(page.locator(".run.chosen:not(.live-card)")).toContainText(`world ${figure}`);
 	// the region split still names the selected country and keeps its five cells
-	await expect(page.locator(".regions .gl")).toContainText("’s change, by where it is released");
+	await expect(page.locator(".regions .gl")).toContainText("’s change, by where emissions are released");
 	await expect(page.locator(".kpis.k5 .kpi")).toHaveCount(5);
 });
 
@@ -687,7 +687,7 @@ test("the basis pill says where the numbers come from, and Escape returns to it"
 	await pop.getByRole("button", { name: "Method and checks" }).click();
 	await expect(pop).toHaveCount(0);
 	await expect(page.locator("#tab-method")).toHaveAttribute("aria-selected", "true");
-	await expect(page.locator("#checks")).toContainText("The flows the map draws add up to the engine's country totals");
+	await expect(page.locator("#checks")).toContainText("stored float32 map flows hold producer totals within 1e-6");
 	// Details holds no footer of its own; Method keeps the reproduction details
 	await expect(page.locator(".pan footer")).toHaveCount(0);
 	await expect(page.locator("#provenance-panel")).toBeAttached();
