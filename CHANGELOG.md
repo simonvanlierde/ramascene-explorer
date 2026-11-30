@@ -8,6 +8,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `pnpm mutation:diff` runs Stryker on the lines a branch changed and lists the survivors; the
+  `mutation` workflow runs it on ready pull requests, as an advisory check.
 - The What if… replay runs the new colour along each band that changes, from where the flow is
   released to where it is consumed, once; with reduced motion the bands fade as before.
 - `pipeline/numpy_engine.py` runs browser scenarios from Python with numpy and scipy, on the same

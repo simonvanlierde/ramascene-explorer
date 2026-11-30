@@ -5,7 +5,8 @@
 check) and `rust` (the kernel), then `pnpm exec playwright test`. None of them needs the
 engine or the EXIOBASE matrices, because the engine checks skip without `--engine`. Ruff and
 the formatters run in `.github/workflows/hygiene.yml`, through prek, beside the dependency
-review and the license check; `osv.yml` scans the lockfiles every week and `cold-install.yml`
+review and the license check; `mutation.yml` runs Stryker on the lines a pull request changed in the
+mutated page code, as an advisory check; `osv.yml` scans the lockfiles every week and `cold-install.yml`
 sets the project up from nothing.
 
 The 12 tests in `tests/test_engine_plumbing.py` never run in CI: they need a RaMa-Scene
