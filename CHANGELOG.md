@@ -51,6 +51,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Python scenario driver rejects missing or truncated Zarr shards when it opens the local store.
+  This prevents missing data from silently entering scenario results as zeros.
 - The Ask eval README gave Gemma-4-26B-A4B 135 of 153 label questions; the logs had been
   scored by an older scorer that compared names, not EXIOBASE leaves. Scored again, it is 151.
 

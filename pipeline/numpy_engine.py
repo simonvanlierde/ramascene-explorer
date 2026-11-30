@@ -14,6 +14,7 @@ import json
 import warnings
 from numbers import Integral, Real
 from pathlib import Path
+from stat import S_ISREG
 
 import numpy as np
 import scipy.linalg as la
@@ -51,7 +52,32 @@ class Store:
         if not np.isfinite(self.baseline).all():
             raise ValueError("unsupported browser dataset")
         root = directory / f"store-{m['store']}"
-        self.arrays = {name: zarr.open_array(root / name, mode="r") for name in m["arrays"]}
+        self.arrays = {}
+        for name, info in m["arrays"].items():
+            array = zarr.open_array(root / name, mode="r")
+            sizes = info.get("shard_bytes")
+            shards = array.shards
+            if (
+                shards is None
+                or len(array.shape) != 2  # noqa: PLR2004
+                or shards[1] != array.shape[1]
+                or array.shape[0] % shards[0]
+                or not isinstance(sizes, list)
+                or len(sizes) != array.shape[0] // shards[0]
+                or any(type(size) is not int or size <= 0 for size in sizes)
+            ):
+                raise ValueError(f"{name}: invalid browser shard manifest")
+
+            # Zarr fills a missing shard with zeros, but the exporter requires every shard.
+            for index, expected in enumerate(sizes):
+                path = Path(name) / "c" / str(index) / "0"
+                try:
+                    stat = (root / path).stat()
+                except FileNotFoundError as exc:
+                    raise ValueError(f"missing browser shard: {path}") from exc
+                if not S_ISREG(stat.st_mode) or stat.st_size != expected:
+                    raise ValueError(f"invalid browser shard: {path} (expected {expected} bytes, got {stat.st_size})")
+            self.arrays[name] = array
 
     def read(self, name, rows, columns=None):
         """Rows x columns of a matrix (all columns when none are given), in the order asked, as float64."""
