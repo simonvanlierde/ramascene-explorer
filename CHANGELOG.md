@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01
+
 ### Added
 
 - `pnpm mutation:diff` runs Stryker on the lines a branch changed and lists the survivors; the
@@ -532,7 +534,8 @@ First release.
 - The whole view in the query string, so every view can be shared. Links of
   the form `?scenario=&indicator=&region=` still open their run.
 
-[Unreleased]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.5.0...v0.6.0

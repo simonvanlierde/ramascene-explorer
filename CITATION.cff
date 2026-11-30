@@ -6,21 +6,24 @@ message: If you use this software, please cite it as below.
 title: "RaMa-Scene Explorer"
 abstract: >-
   RaMa-Scene Explorer traces the supply chains behind consumption using
-  EXIOBASE v3.3.sm data for 2011. It maps where greenhouse-gas emissions,
-  employment and metal-ore extraction occur across 49 countries and regions,
-  grouped into 15 industry sections. Readers can trace a footprint, inspect
-  its flows and compare 155 published scenarios. Custom scenarios compute on
-  the reader's device, in WebAssembly, or through an optional RaMa-Scene job
-  API. A World view shows the world totals split over five world regions, and
-  one custom scenario can combine up to 10 changes. The model changes
-  monetary final demand or inputs per unit of output, with prices and other
-  coefficients fixed. The results describe the 2011 economy, not forecasts.
-  Methods, assumptions, provenance and numerical checks accompany the results.
-  The code is MIT-licensed; derived EXIOBASE data is shared under CC BY 4.0.
-version: 0.8.0
+  EXIOBASE v3.3.sm data for 2011. It maps greenhouse-gas emissions, employment
+  and metal-ore extraction across 49 countries and regions and 15 industry
+  sections. Readers can compare 155 published scenarios and see world totals
+  across five regions. They can combine up to ten changes in a custom scenario.
+  Custom scenarios run in the browser with WebAssembly or through an optional
+  RaMa-Scene job API. The opt-in Ask panel sends a question to a configured
+  model server to choose changes. The browser computes the results. WebMCP
+  exposes the scenario tools where supported. Python can run named scenarios
+  from a local copy of the same store using NumPy and SciPy.
+  The model changes monetary final demand or inputs per unit of output at
+  fixed prices and holds other coefficients constant. The results describe
+  scenarios for the 2011 economy. The methods, assumptions, provenance and
+  numerical checks accompany the results.
+  The code is MIT-licensed. Derived EXIOBASE data is shared under CC BY 4.0.
+version: 0.9.0
 doi: 10.5281/zenodo.23461260
 url: "https://simonvanlierde.com/ramascene-explorer/"
-date-released: 2026-11-15
+date-released: 2026-12-01
 keywords:
   - input-output analysis
   - EXIOBASE
