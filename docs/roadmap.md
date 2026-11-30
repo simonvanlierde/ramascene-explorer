@@ -10,9 +10,20 @@ What is planned for the next year (to late 2027), in rough order. None of it has
   publisher's permission to publish multipliers. The move waits on that licence question.
 - **A second database.** [Licences and data terms](databases.md) of BONSAI, GLORIA, FIGARO and physical tables.
   Their regions differ from the fixed 49, so none can use the map yet.
-- **Final demand by category.** Split the Sankey's consumption side into households,
-  government and investment. This needs a new Parquet layout and a fresh engine run, so it
-  comes with the next data release.
+- **Final demand by category.** Show how households, government, investment and other
+  final demand contribute to the consumption footprint for a selected country or World.
+  Start with the Sankey and its table for published runs.
+
+  The current input has one final-demand column per consuming country. First recover the
+  source columns for the release's dataset. Document how every source column maps to a
+  category and check that the columns reproduce the all-demand input.
+
+  Recompute the baseline and published scenarios for the next data release. Use a
+  versioned Parquet layout that still loads one run at a time. For each indicator and
+  selection, check that the signed category values sum to the all-demand footprint and
+  that the category changes sum to the total scenario change. The table shows signed
+  values. Older data files, custom scenarios and job API runs continue to show aggregate
+  final demand.
 
 ## Available
 
