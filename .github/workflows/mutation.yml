@@ -1,0 +1,68 @@
+name: mutation
+
+# A ready pull request that changes the mutated page code (stryker.config.json) gets Stryker on
+# the lines it changed, in a few minutes, and the job lists the mutants that survive there. It is
+# advisory, not a required check: it never blocks a merge, it lists an equivalent mutant too, and
+# it cannot see survivors in code the pull request left alone. `pnpm mutation` runs the full set
+# by hand, before a release.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "src/lib/flows.js"
+      - "src/lib/range.js"
+      - "src/lib/browser-engine/browser-data.js"
+      - "src/lib/browser-engine/browser-engine.js"
+      - ".github/workflows/mutation.yml"
+      - "scripts/mutation-diff.js"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    name: mutation on changed lines
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The diff needs the merge base with the target branch.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      # The page tests import the wasm kernel's glue, engine/pkg.
+      - uses: ./.github/actions/engine
+
+      # The flows tests read the embodied flows. The 800 MB browser store stays out, as in a local run.
+      - uses: ./.github/actions/data
+        with:
+          what: embodied
+
+      - run: pnpm install --frozen-lockfile
+
+      # Stryker runs the tests in a sandbox copy without data/browser-engine. With CI set, the tests
+      # that need the store fail instead of skipping, so the dry run would fail; blank it.
+      - run: pnpm mutation:diff --concurrency 4
+        env:
+          CI: ""
+          MUTATION_BASE: origin/${{ github.base_ref }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-diff-report
+          path: reports/mutation/
+          retention-days: 14
+          if-no-files-found: ignore

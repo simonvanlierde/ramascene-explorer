@@ -102,6 +102,7 @@ just e2e                               # the built page in six browser setups, w
 just test                              # the quick tests: pytest and pnpm test, no lint
 uv run pytest --engine="$ENGINE_DIR"   # adds checks that need the engine and EXIOBASE arrays
 pnpm mutation                          # mutation score with Stryker (about 4 minutes); fails below 75%
+pnpm mutation:diff                     # Stryker on the lines changed since the merge base with origin/main, and its survivors
 ```
 
 `just page` and the browser parity tests read the store: fetch it with `just data store`.
@@ -112,7 +113,16 @@ The citesync hook requires a name, version, author, licence and DOI in both `CIT
 
 `pnpm mutation` mutates `src/lib/flows.js`, `src/lib/range.js` and
 `src/lib/browser-engine/browser-data.js` and `browser-engine.js`
-(`stryker.config.json` lists them).
+(`stryker.config.json` lists them). Both runs need `pnpm engine` and `just data embodied` first:
+the tests import `engine/pkg` and read the embodied flows.
+
+`pnpm mutation:diff` mutates only the lines you changed in those files (set `MUTATION_BASE` for a
+base other than `origin/main`), in under a minute, and lists the surviving mutants, an equivalent
+one too: the repo keeps no survivor list. It ignores the 75% threshold, which judges a whole run, and
+it cannot see survivors in code you did not change. It exits 0 whatever survives. The `mutation`
+workflow runs it on ready pull requests that touch these files and lists survivors in the job
+summary. It leaves the browser store out, as a local run does, so a survivor in `browser-engine/`
+may be one only the store's tests would kill. Run `pnpm mutation` before a release.
 
 Write `--engine=PATH` with the `=`. Without it, pytest takes the path as its
 root directory and loads the engine's own `conftest.py`.
