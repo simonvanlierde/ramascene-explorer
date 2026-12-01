@@ -173,6 +173,10 @@ print(run["results"]["scenario"][5]["Germany"])  # GHG emissions produced in Ger
 EOF
 ```
 
+`just reproduce <scenario>` (`pipeline/reproduce.py`) runs a published scenario from Python and prints
+each indicator's world change beside the value in `data/results.json`. For `coal-power-china`, both
+give −734.6 Mt CO₂-eq (−1.91%).
+
 `numpy_engine.scenario_flows(store, steps)` is the step below: it takes the steps with the catalogue's ids,
 as the page sends them, and `techChange` in percent. `tests/ask-cases.json` holds the name-lookup cases that
 both `tests/ask.test.js` and `tests/test_ask.py` run, so the JavaScript and Python lookups cannot drift.

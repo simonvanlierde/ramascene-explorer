@@ -41,10 +41,9 @@ All on manufacturing used by electricity:
 
 ## Python reader
 
-One-off measurements, with no script in the repository to repeat them. On 26 November 2026 the
-correction and fold in `pipeline/numpy_engine.py` matched the WebAssembly engine to 1.6e-15
-elementwise on all 156 runs, and a hand-written chunk reader decoded in 0.9 times the WebAssembly
-decode time on the three large workloads. On 27 November, reading through zarr-python instead
+One-off measurements, with no script in the repository to repeat them. On 26 November 2026 a
+hand-written chunk reader decoded in 0.9 times the WebAssembly decode time on the three large
+workloads. On 27 November, reading through zarr-python instead
 made the first calculation 1.9 to 2.6 times as slow as that hand-written reader on the same host
 (median of 7 fresh processes, same output). The extra time is zarr's per-chunk overhead, not the
 maths, so a Rust wheel would mostly buy back the reader.

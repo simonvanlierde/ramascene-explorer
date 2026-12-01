@@ -6,11 +6,26 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `just reproduce <scenario>` recomputes a published scenario's world totals from the browser store
+  with the numpy engine and prints them beside `data/results.json`. For `coal-power-china`, it gives
+  the README's −735 Mt CO₂-eq.
+- The reading guide defines the three indicators: which gases and GWP100 factors (IPCC AR4) make up
+  GHG, and which EXIOBASE rows make up metal ores and employment.
+- Tests for the checksum checks in `scripts/fetch-data.sh`: keeping a matching file, replacing a
+  stale file after a valid download, and exiting 1 while leaving the old file on a mismatch.
+
 ### Changed
 
 - `release.yml` makes the release from `.github/release-notes.md` instead of a draft saved by
   hand, and refuses a tag whose release is already published before it builds. v0.9.0 was
   published by hand while the workflow was building, so it has no attached files.
+
+### Removed
+
+- The claim that the numpy and WebAssembly engines agree to 1.6e-15, which no script in the
+  repository repeats. The test suite still checks each engine against RaMa-Scene's results (5.5e-9).
 
 ## [0.9.0] - 2026-12-01
 

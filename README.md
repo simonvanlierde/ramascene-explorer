@@ -46,8 +46,10 @@ are not forecasts. A scenario scales an industry's monetary input per euro of
 output, or final spending on a product. Prices and all other input requirements
 stay fixed, and nothing replaces what a scenario cuts. "Jobs" counts the people
 employed to meet the demand, not full-time equivalents or new jobs.
-[What each scenario changes](docs/scenarios.md) gives the exact definitions, and
-the [reading guide](docs/page.md) explains the map.
+The [reading guide](docs/page.md) explains the map and
+[defines the three indicators](docs/page.md#units-and-calculation-checks).
+[What each scenario changes](docs/scenarios.md) gives the exact scenario
+definitions.
 
 ## Ask, agents and Python
 
@@ -56,6 +58,8 @@ scenario; in a browser with WebMCP, an agent can do the same through three tools
 picks names from the catalogue, and the page's engine computes every number
 ([Ask](docs/interface.md#ask), [WebMCP](docs/interface.md#webmcp)). The same scenarios run from
 Python with NumPy ([browser-engine.md](docs/browser-engine.md#use-the-engine-from-python)).
+Run `just reproduce coal-power-china` to recompute the 735 Mt cut above from the published data
+(an 803 MB download the first time).
 
 ## Documentation
 
