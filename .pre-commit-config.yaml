@@ -33,13 +33,13 @@ repos:
   # .json files are read as JSON5, so comments and trailing commas pass;
   # syntax errors and duplicate keys fail.
   - repo: https://github.com/simonvanlierde/jsonvet
-    rev: 022d320d5b971eccb28cfa6ce205152cbb382e53  # frozen: v3.2.0
+    rev: b56355ba1b7dd807944177a126592f8cb2cd3255  # frozen: v3.5.1
     hooks:
       - id: jsonvet
 
   # Rules in pyproject.toml [tool.ruff]. Keep rev in step with ruff in uv.lock.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.2
+    rev: v0.17.6
     hooks:
       - id: ruff-check
       - id: ruff-format
@@ -80,7 +80,7 @@ repos:
       - id: yamllint
 
   - repo: https://github.com/betterleaks/betterleaks
-    rev: 81aff7a638638aae3a659845d089043e1d8fe9ac # frozen: v1.9.0
+    rev: 39d5bdcf34db54e944facac5cf6e8b03db5e2b99 # frozen: v1.10.1
     hooks:
       - id: betterleaks
 
@@ -88,7 +88,7 @@ repos:
   # poisoning, impostor commits behind a pinned digest. Set GH_TOKEN to enable
   # the audits that need the API; the offline subset runs without it.
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.31.1
+    rev: v1.33.1
     hooks:
       - id: zizmor
 
@@ -100,12 +100,12 @@ repos:
       - id: actionlint
 
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.38.2
+    rev: 0.39.0
     hooks:
       - id: check-citation-file-format
 
   # The citation files and package manifests must agree (CITATION.cff is the source).
   - repo: https://github.com/simonvanlierde/citesync
-    rev: v0.6.0
+    rev: v0.7.0
     hooks:
       - id: citesync
