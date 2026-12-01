@@ -33,6 +33,15 @@ export function apiUrl(search) {
 	return url && (url.pathname === "/" || url.pathname === "") ? url.origin : null;
 }
 
+// The Ask panel's model server (?ask=): like apiUrl, but a base URL keeps its path (Ollama and
+// vLLM serve at .../v1). Here, not in ask.js, so the page's first script does not carry the prompt.
+export function askUrl(search) {
+	const url = serverUrl(search, "ask");
+	return url && url.origin + url.pathname.replace(/\/+$/, "");
+}
+
+export const askModel = (search) => new URLSearchParams(search).get("askmodel") || null;
+
 // The ?api= value apiUrl refused, for the status line; null if none was refused.
 export function ignoredApi(search) {
 	const raw = new URLSearchParams(search).get("api");
@@ -214,8 +223,9 @@ function leverText(step, catalog) {
 	const by = step.consumedBy;
 	if (by.length === 1 && catalogName(item("consumers", by)) === msg.live.finalDemand)
 		return msg.live.demandClause(where(msg.live.in, step.consumedReg), product, origin, change);
-	// sections 1 to 15 are every industry (the Ask panel's "All industries"); else each one by name
-	const all = by.length === 15 && by.every((id, i) => id === i + 1);
+	// sections 1 to 15, in any order, are every industry (the Ask panel's "All industries"); else
+	// each one by name
+	const all = by.length === 15 && new Set(by).size === 15 && by.every((id) => id >= 1 && id <= 15);
 	const users = all
 		? msg.live.allIndustries
 		: new Intl.ListFormat(LOCALE).format(by.map((id) => name("consumers", [id])));

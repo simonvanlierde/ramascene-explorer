@@ -11,23 +11,26 @@ const needData = () => {
 // No browser ships WebMCP without a flag or origin trial yet, so the page gets a stand-in
 // document.modelContext that keeps what it registers, as a browser agent would see it. Like the
 // spec, it refuses a name already registered and a registration whose signal has aborted.
-async function withModelContext(page) {
-	await page.addInitScript(() => {
+// sync: registerTool returns undefined instead of a promise, as a browser's may
+async function withModelContext(page, { sync = false } = {}) {
+	await page.addInitScript((sync) => {
 		const tools = new Map();
 		window.__tools = tools;
 		window.__refused = [];
 		const modelContext = {
-			registerTool: async (tool, { signal } = {}) => {
+			registerTool: (tool, { signal } = {}) => {
 				if (signal?.aborted || tools.has(tool.name)) {
 					window.__refused.push(tool.name);
-					throw new DOMException(`refused ${tool.name}`, "InvalidStateError");
+					if (sync) return;
+					return Promise.reject(new DOMException(`refused ${tool.name}`, "InvalidStateError"));
 				}
 				tools.set(tool.name, tool);
 				signal?.addEventListener("abort", () => tools.delete(tool.name));
+				return sync ? undefined : Promise.resolve();
 			},
 		};
 		Object.defineProperty(Document.prototype, "modelContext", { get: () => modelContext, configurable: true });
-	});
+	}, sync);
 }
 
 // an agent's tool call: the input as JSON, the result back the same way; window.__stop aborts it
@@ -127,7 +130,35 @@ test("with ?api= the page registers no WebMCP tools", async ({ page }) => {
 	await withModelContext(page);
 	await page.goto("./?api=http://127.0.0.1:8998");
 	await expect(page.locator(".mapc .rg")).toHaveCount(49);
+	// the LivePanel is mounted, and the dynamic import has had longer than the positive test waits
+	await whatif(page).click();
+	await expect(page.locator("#live-open")).toBeAttached();
+	await page.waitForTimeout(2000);
 	expect(await page.evaluate(() => window.__tools.size)).toBe(0);
+});
+
+test("a stand-in whose registerTool returns nothing still ends with all three tools", async ({ page }) => {
+	await withModelContext(page, { sync: true });
+	await page.goto("./");
+	await expect(page.locator(".mapc .rg")).toHaveCount(49);
+	await page.waitForFunction(() => window.__tools.size === 3);
+	expect(await page.evaluate(() => [...window.__tools.keys()])).toEqual(["find_names", "show_view", "run_whatif"]);
+});
+
+test("run_whatif reports a run that fails as the error text", async ({ page }) => {
+	needData();
+	test.setTimeout(120_000);
+	await withModelContext(page);
+	// the matrix reads fail, so the engine cannot compute
+	await page.route("**/browser-engine/store-*/**", (route) => route.abort());
+	await page.goto("./");
+	await expect(page.locator(".mapc .rg")).toHaveCount(49);
+	await page.waitForFunction(() => window.__tools.size === 3);
+	const run = await call(page, "run_whatif", { levers: [cars] });
+	expect(run.ok).toBeUndefined();
+	expect(run.error).toBeTruthy();
+	expect(run.error).not.toBe("cancelled");
+	await expect(whatif(page)).toHaveAttribute("aria-pressed", "false");
 });
 
 test("an agent that aborts run_whatif cancels the run, and the next run works", async ({ page }) => {

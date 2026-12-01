@@ -52,6 +52,7 @@
   "find_names": [
     { "kind": "products", "query": "steel", "names": ["Steel"] },
     { "kind": "products", "query": "", "names": ["Motor vehicles", "Steel"] },
+    { "kind": "products", "query": null, "names": ["Motor vehicles", "Steel"] },
     { "kind": "consumers", "query": "MOTOR manufacture", "names": ["S: Manufacture of motor vehicles"] },
     { "kind": "consumers", "query": "all", "names": ["All industries"] },
     { "kind": "products", "query": "steel zzz", "names": [] },
@@ -94,7 +95,9 @@
     { "levers": [], "error": "the answer has no changes to run" },
     { "levers": [{}, null], "error": "change 2 is not a change" },
     { "levers": [{}, "Steel"], "error": "change 2 is not a change" },
-    { "levers": [{}, 3], "error": "change 2 is not a change" }
+    { "levers": [{}, 3], "error": "change 2 is not a change" },
+    { "levers": [{}, []], "error": "change 2 is not a change" },
+    { "levers": [{ "product": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }], "error": "change 1: \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\" is not in the catalogue" }
   ],
   "lever_text": [
     { "lever": { "origin_region": "Total" }, "text": "Motor vehicles, made in all regions, used by Y: Final Consumption in Austria: −20%" },

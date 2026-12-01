@@ -3,7 +3,7 @@
 // can change the view or run a what-if on the map the reader is looking at. docs/interface.md#webmcp.
 
 import { tick } from "svelte";
-import { applyView, findNames, INDICATORS, leverText, MAX_LEVERS, toModelDetails } from "./ask.js";
+import { applyView, findNames, INDICATORS, LEVER_FIELDS, leverText, MAX_LEVERS, toModelDetails } from "./ask.js";
 import { CHANGE_RANGE } from "./live.js";
 
 const KINDS = { products: "products", regions: "regions", industries: "consumers" };
@@ -38,7 +38,7 @@ export function registerTools({ panel, meta, ui, setMode, drawn, signal }) {
 				description: `percent, ${CHANGE_RANGE.min} to ${CHANGE_RANGE.max}; -20 is 20% less`,
 			},
 		},
-		required: ["product", "origin_region", "consumed_by", "consumed_region", "change_percent"],
+		required: LEVER_FIELDS,
 		additionalProperties: false,
 	};
 	const tools = [
@@ -69,15 +69,17 @@ export function registerTools({ panel, meta, ui, setMode, drawn, signal }) {
 				properties: { indicator: { enum: Object.keys(INDICATORS) }, region: { type: "string" } },
 				additionalProperties: false,
 			},
-			execute: async ({ indicator = null, region = null } = {}) => ({
-				outcome: applyView({ indicator, region }, meta, ui),
-			}),
+			execute: async ({ indicator = null, region = null } = {}) => {
+				const outcome = applyView({ indicator, region }, meta, ui);
+				// the map shows it before the agent reads the page
+				await tick();
+				return { outcome };
+			},
 		},
 		{
 			name: "run_whatif",
 			title: "Run a what-if scenario",
-			description:
-				"Changes how much of a product, made in one region, the given industries in another region use per unit of output (or households buy), then computes the result in this browser, which can take seconds, and shows it in the page's What if… view. Returns the changes as run and the map's headline with the numbers. Unknown names and changes out of range are errors; nothing is clamped. The engine computes every number.",
+			description: `Changes how much of a product, made in one region, the given industries in another region use per unit of output (or households buy), then computes the result in this browser, which can take seconds, and shows it in the page's What if… view. Returns the changes as run and the map's headline with the numbers. At most ${MAX_LEVERS} changes. Unknown names, changes out of range and a selection too broad for the browser are errors; nothing is clamped. The engine computes every number.`,
 			inputSchema: {
 				type: "object",
 				properties: { levers: { type: "array", minItems: 1, maxItems: MAX_LEVERS, items: lever } },
@@ -108,6 +110,11 @@ export function registerTools({ panel, meta, ui, setMode, drawn, signal }) {
 			},
 		},
 	];
-	// a refused tool (the page not allowed the "tools" feature) leaves the page as it is
-	for (const tool of tools) document.modelContext.registerTool(tool, { signal }).catch(() => {});
+	// a refused tool (the page not allowed the "tools" feature) leaves the page as it is and the
+	// other tools registered, whether the refusal is thrown or a rejected promise
+	for (const tool of tools) {
+		try {
+			Promise.resolve(document.modelContext.registerTool(tool, { signal })).catch(() => {});
+		} catch {}
+	}
 }

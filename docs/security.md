@@ -20,7 +20,8 @@ the WebAssembly kernel. `connect-src` allows any `https:` origin, the data host 
 because `?api=` can name any https job API and `?ask=` any https model server, and loopback over
 http. The page renders data as text, never through `innerHTML` or Svelte's `{@html}`, so a job API's
 text cannot add markup. `vite preview` sends the same header, so the browser tests run under it;
-`vite dev` sends none.
+`vite dev` sends none. `Referrer-Policy: no-referrer` keeps the page's address out of requests to
+those servers and the data host.
 
 `public/_headers` also sets `frame-ancestors 'none'`, `object-src 'none'` and `base-uri 'none'`,
 `X-Frame-Options: DENY`, and `Strict-Transport-Security` for one year, so no other site can frame the page.
@@ -71,7 +72,7 @@ A live run never enters the shared link.
 
 ## What `?ask=` sends
 
-`askUrl` in `src/lib/ask.js` checks the value like `?api=` (scheme, host, no user name,
+`askUrl` in `src/lib/live.js` checks the value like `?api=` (scheme, host, no user name,
 password, query or fragment), but keeps the path, since model servers serve at `/v1`. The
 Ask panel then sends the reader's question, a fixed prompt and the catalogue's names to
 `POST {base}/chat/completions`, and asks `GET {base}/models` when `?askmodel=` is absent
@@ -113,7 +114,8 @@ the [threaded kernel](browser-engine.md#browser-threads) uses it for broad dense
 
 The hosting Worker runs no code and has no bindings: it serves the built files only. The
 bucket is public, read-only, on its own hostname, with CORS for any origin: keep only
-public data, keyed by hash, in it.
+public data, keyed by hash, in it. The Worker also sends `Access-Control-Allow-Origin: *` on
+`/ramascene-explorer/data/*`, so only public data belongs in the build's `data/` folder.
 R2 credentials stay on Cloudflare or in the deployment environment, never in the browser.
 The deploy token is a secret on the `cloudflare` GitHub environment and can change Workers
 only. The environment allows every branch, because pull requests deploy previews, so any

@@ -5,7 +5,7 @@
 The URL stores filters and published scenarios. It does not store custom results;
 a shared link opens the last published scenario with the current filters.
 A missing or out-of-range value falls back to its default. Defaults
-are left out of the link. `data` and `api` survive when the page rewrites it.
+are left out of the link. `data`, `api`, `ask` and `askmodel` survive when the page rewrites it.
 Code: `parseView` and `viewSearch` in `src/lib/flows.js`, `data` in `src/lib/explorer.js`, `api`
 in `src/lib/live.js`.
 
@@ -39,6 +39,7 @@ endpoint sends `Access-Control-Allow-Origin: *`.
 | `data/results.json` | JSON: scenario totals and flows | `pipeline/` writes it; [scenarios.md](scenarios.md) | `*` |
 | `data/browser-engine/manifest-v3.json` | JSON: the browser store's manifest, naming the store by hash | [browser-engine.md](browser-engine.md) | `*` |
 | `https://ramascene-data.simonvanlierde.com/embodied/<sha256>.parquet` | Parquet: the map flows; the hash is in `data/embodied.sha256` | [publishing.md](publishing.md#data-host) | `*`, exposes `Content-Range, ETag` |
+| `https://ramascene-data.simonvanlierde.com/browser-engine/store-<hash>/` | Zarr v3 shards of the browser store; the hash is the manifest's `store` | [browser-engine.md](browser-engine.md) | `*`, exposes `Content-Range, ETag` |
 
 ## Number display
 
@@ -92,7 +93,7 @@ The model server must:
   honour `response_format` with `type: "json_schema"` (vLLM and Ollama's `/v1` do). The request
   also sends `chat_template_kwargs: {enable_thinking: false}`, which Qwen-style templates read and
   other servers ignore;
-- answer within 60 s, in at most 1500 tokens; a longer answer is reported as cut off;
+- answer within 60 s (the model list and the chat together), in at most 1500 tokens; a longer answer is reported as cut off;
 - allow the page's origin by CORS, including the preflight for the `Content-Type` header. vLLM
   answers the preflight with 400 unless started with `--allowed-origins '["<page origin>"]'`;
   Ollama needs `OLLAMA_ORIGINS=<page origin>`. The page sends no API key, so a server that needs
@@ -110,8 +111,8 @@ this task.
 
 ## WebMCP
 
-In a browser with WebMCP (`document.modelContext`: Chrome's origin trial, versions 149 to 156,
-or its flag), the page registers three tools for an agent in that browser, with the same contract
+In a browser with WebMCP (`document.modelContext`: Chrome's origin trial, versions 149 to 156 as
+[planned](https://groups.google.com/a/chromium.org/g/blink-dev/c/gmYffo5WOE8), or its flag), the page registers three tools for an agent in that browser, with the same contract
 as the Ask panel. They need no `?ask=` and no model server; with `?api=` the page registers none.
 Code: `src/lib/webmcp.js`.
 

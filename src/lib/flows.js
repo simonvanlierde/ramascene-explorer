@@ -592,7 +592,7 @@ export function parseView(search, { runs, indicators, codes }) {
 }
 
 // Write the view into the query string; defaults are left out, other
-// parameters (data, api) are kept.
+// parameters (data, api, ask, askmodel) are kept.
 export function viewSearch(v, codes, search = "") {
 	const q = new URLSearchParams(search);
 	const set = (k, val, dflt) => (val === dflt || val == null ? q.delete(k) : q.set(k, String(val)));

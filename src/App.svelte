@@ -5,8 +5,7 @@ import { banner, dataUrl, ignoredData, sameRun } from "./lib/explorer.js";
 import { DATA_ORIGIN } from "./lib/data-origin.js";
 import { embodiedUrl, flowsFailure, flowsUrl, openEmbodiedUrl, readRun } from "./lib/embodied.js";
 import { continents, fitExtent, parseView, placeName, runText, summarise, viewSearch, WORLD, wording, worldTotal } from "./lib/flows.js";
-import { apiUrl, ignoredApi, jobRun, liveData } from "./lib/live.js";
-import { askModel, askUrl } from "./lib/ask.js";
+import { apiUrl, askModel, askUrl, ignoredApi, jobRun, liveData } from "./lib/live.js";
 import { msg } from "./lib/messages.js";
 import { runCache } from "./lib/run-cache.js";
 import { browserRun } from "./lib/browser-engine/browser-results.js";
@@ -122,7 +121,7 @@ const showRun = (run) => show(run, () => precomputedRun(run));
 // A reader who went back to Flows stays there; What if… has the job when they return.
 // the last live run sent to the map; settles once it is on screen
 let drawing = Promise.resolve();
-function showLive(job, text, clauses, browser = false) {
+function showLive(job, text, clauses, browser = false, asked = false) {
 	if (!ready) throw new Error(msg.app.notReady);
 	const next = browser ? browserRun(job, meta, text) : jobRun(job, meta, api, text);
 	if (!next) return false;
@@ -135,8 +134,9 @@ function showLive(job, text, clauses, browser = false) {
 	stop();
 	const loaded = show(next.run, async () => next);
 	drawing = loaded;
-	// a phone shows the result, not the sheet the form sits in
-	if (sheet) {
+	// a phone shows the result, not the sheet the form sits in; an Ask answer, which names the
+	// changes the model chose, stays in view, and Done shows the map
+	if (sheet && !asked) {
 		sheet = false;
 		loaded.then(tick).then(() => document.getElementById("headline")?.focus());
 	}
@@ -265,7 +265,7 @@ $effect(() => {
 {#snippet livePanel()}
 	{#await import("./LivePanel.svelte") then { default: LivePanel }}
 		{#if api}<LivePanel {api} onscreen={shown?.live != null} onflows={(job, text, clauses) => showLive(job, text, clauses)} onnews={(text, alert) => (news = { text, alert })} />
-		{:else}<LivePanel bind:this={livePanelRef} browser={true} onscreen={shown?.live != null} onflows={(job, text, clauses) => showLive(job, text, clauses, true)} onnews={(text, alert) => (news = { text, alert })} />{/if}
+		{:else}<LivePanel bind:this={livePanelRef} browser={true} onscreen={shown?.live != null} onflows={(job, text, clauses, asked) => showLive(job, text, clauses, true, asked)} onnews={(text, alert) => (news = { text, alert })} />{/if}
 		{#if askBase && livePanelRef}
 			{#await import("./AskPanel.svelte") then { default: AskPanel }}
 				<AskPanel base={askBase} model={askModel(search)} panel={livePanelRef} {meta} />
@@ -333,7 +333,8 @@ $effect(() => {
 			{#if empty}
 				<section class="nodata" aria-labelledby="nodata-heading">
 					<h2 id="nodata-heading">{msg.empty.heading}</h2>
-					<p>{msg.empty.check} <a href="?data=tests/fixture.json">{msg.empty.fixture}</a>{msg.empty.banner}</p>
+					<!-- the synthetic fixture never ships: a deployed build (DATA_ORIGIN set) does not link it -->
+					{#if !DATA_ORIGIN}<p>{msg.empty.check} <a href="?data=tests/fixture.json">{msg.empty.fixture}</a>{msg.empty.banner}</p>{/if}
 					<p>{msg.empty.resultsIn} <code>data/results.json</code> {msg.empty.flowsIn} <code>data/embodied.parquet</code>{msg.empty.onlyEngine}</p>
 					<pre>uv run python pipeline/precompute.py --run --engine "$ENGINE_DIR" --data "$DATASETS_DIR" \
     --out data/results.json --out-embodied data/embodied.parquet</pre>

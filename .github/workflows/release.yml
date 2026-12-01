@@ -38,6 +38,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # the history back to main, for the check below
+          fetch-depth: 0
+
+      # Publishing cannot be undone, so the tag must name a commit on main whose version matches.
+      - name: check the tag
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "$TAG is not on main"; exit 1; }
+          version=$(jq -r .version package.json)
+          test "v$version" = "$TAG" || { echo "$TAG does not match package.json version $version"; exit 1; }
 
       # The same data checks as cloudflare.yml.
       - name: check the data

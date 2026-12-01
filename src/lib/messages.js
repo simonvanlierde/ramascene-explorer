@@ -175,7 +175,7 @@ const en = {
 	// --- the Sankey ------------------------------------------------------------------
 	atHome: "At home",
 	home: (name) => `${name} (home)`,
-	otherRegions: (n) => `${n} other regions`,
+	otherRegions: (n) => (n === 1 ? "1 other region" : `${n} other regions`),
 
 	// --- the data and its precompute run ----------------------------------------------
 	bannerReal: "EXIOBASE v3 · engine output",
@@ -557,7 +557,7 @@ const en = {
 		noAction: "the model’s answer had no action this page can run. Ask again, in other words",
 		title: "Ask in plain words",
 		who: (base) =>
-			`Your question is sent to the model at ${base}, which only picks the changes to make. The engine in this page computes every number.`,
+			`Your question is sent to the model at ${base}, with the product, region and industry names it picks from; without ?askmodel= the page first asks it for its model list. The model only picks the changes to make. The engine in this page computes every number.`,
 		question: "Question",
 		example: "For example: What if European car makers used 20% less steel?",
 		asking: "Asking…",

@@ -47,3 +47,8 @@ test("every indicator has the same messages, and every unit has a short form", (
 	for (const u of [...Object.values(msg.indicators).map((w) => w.unit), msg.thousandJobs, msg.millionJobs])
 		assert.ok(u in msg.unitShort, u);
 });
+
+test("a count of one other region is singular", () => {
+	assert.equal(msg.otherRegions(1), "1 other region");
+	assert.equal(msg.otherRegions(3), "3 other regions");
+});

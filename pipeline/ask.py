@@ -1,6 +1,6 @@
 """The page's what-if contract in Python: catalogue names in, the numpy engine's numbers out.
 
-    store = numpy_engine.open_store("data/browser-engine")
+    store = numpy_engine.Store("data/browser-engine")
     find_names(store, "products", "motor vehicles")
     run_whatif(store, [{"product": "Motor vehicles, trailers and semi-trailers", "origin_region": "Europe",
                         "consumed_by": ["Y: Final Consumption"], "consumed_region": "Europe",
@@ -10,7 +10,6 @@ The same names, checks and messages as the Ask panel and the WebMCP tools (src/l
 src/lib/webmcp.js); tests/ask-cases.json holds the cases both suites run.
 """
 
-import math
 from numbers import Real
 
 import numpy_engine
@@ -19,10 +18,16 @@ ALL = "All industries"
 # the section consumers (ids 1 to 15) that "All industries" stands for
 ALL_IDS = list(range(1, 16))
 DETAIL = " (detail)"
-MAX_LEVERS = 10
-CHANGE_RANGE = (-100, 1000)
+MAX_LEVERS = numpy_engine.MAX_STEPS
+CHANGE_RANGE = numpy_engine.CHANGE_RANGE
 # find_names kinds, as the WebMCP tool names them, to catalogue kinds
 KINDS = {"products": "products", "regions": "regions", "industries": "consumers"}
+
+
+def _shown(name):
+    """A name the model chose, cut to 60 characters, as shown in ask.js."""
+    text = str(name)
+    return f"{text[:59]}…" if len(text) > 60 else text  # noqa: PLR2004
 
 
 def names_of(catalog):
@@ -49,7 +54,7 @@ def find_names(store, kind, query):
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     cat_kind = KINDS[kind]
-    words = str(query).lower().split()
+    words = str("" if query is None else query).lower().split()
     names = [*names_of(store.meta["catalog"])[cat_kind], *([ALL] if cat_kind == "consumers" else [])]
     return [n for n in names if all(w in n.lower() for w in words)]
 
@@ -79,9 +84,10 @@ def to_model_details(levers, catalog):
         def id_of(kind, name, n=n):
             v = names[kind].get(name) if isinstance(name, str) else None
             if v is None:
-                raise ValueError(f'change {n}: "{name}" is not in the catalogue')
+                raise ValueError(f'change {n}: "{_shown(name)}" is not in the catalogue')
             return v
 
+        low, high = CHANGE_RANGE
         by = lever.get("consumed_by")
         by = by if isinstance(by, list | tuple) else []
         if not by:
@@ -90,9 +96,8 @@ def to_model_details(levers, catalog):
             dict.fromkeys(i for name in by for i in (ALL_IDS if name == ALL else [id_of("consumers", name)]))
         )
         change = lever.get("change_percent")
-        if not isinstance(change, Real) or isinstance(change, bool) or not math.isfinite(change):
+        if not isinstance(change, Real) or isinstance(change, bool) or not numpy_engine.finite(change):
             raise ValueError(f"change {n}: the change must be a number (percent)")
-        low, high = CHANGE_RANGE
         if not low <= change <= high:
             raise ValueError(f"change {n}: {_js(change)}% is outside the allowed {_js(low)} to {high} percent")
         steps.append(

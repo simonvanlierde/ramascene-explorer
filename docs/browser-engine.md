@@ -164,7 +164,7 @@ import sys
 sys.path.insert(0, "pipeline")
 import ask, numpy_engine as ne
 
-store = ne.open_store("data/browser-engine")
+store = ne.Store("data/browser-engine")
 print(ask.find_names(store, "products", "motor vehicles"))
 run = ask.run_whatif(store, [{"product": "Motor vehicles, trailers and semi-trailers", "origin_region": "Europe",
                               "consumed_by": ["Y: Final Consumption"], "consumed_region": "Europe",

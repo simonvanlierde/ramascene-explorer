@@ -3,7 +3,7 @@
 // evals/ask/ask_eval.py (same schema shape and prompt), so that eval scores what the page sends.
 
 import { placeName, WORLD } from "./flows.js";
-import { CHANGE_RANGE, minus, serverUrl } from "./live.js";
+import { CHANGE_RANGE, minus } from "./live.js";
 
 export const ALL = "All industries";
 // the section consumers (ids 1 to 15) that "All industries" stands for
@@ -11,14 +11,12 @@ const ALL_IDS = Array.from({ length: 15 }, (_, i) => i + 1);
 export const INDICATORS = { ghg: 5, jobs: 3, metal_ores: 7 };
 export const MAX_LEVERS = 10;
 const TIMEOUT_MS = 60_000;
-
-// Like apiUrl, but a base URL keeps its path (Ollama and vLLM serve at .../v1).
-export function askUrl(search) {
-	const url = serverUrl(search, "ask");
-	return url && url.origin + url.pathname.replace(/\/+$/, "");
-}
-
-export const askModel = (search) => new URLSearchParams(search).get("askmodel") || null;
+// A name the model chose, cut short: the panel shows the error, and a server that ignores the
+// schema must not fill it with text that reads like the page's own.
+export const shown = (name) => {
+	const t = String(name);
+	return t.length > 60 ? `${t.slice(0, 59)}…` : t;
+};
 
 export const DETAIL = " (detail)";
 // Name to id. A repeated name with the same leaves as its first entry is the same selection and
@@ -42,6 +40,9 @@ function namesOf(catalog) {
 	return out;
 }
 
+// A lever's fields, all required: the Ask schema and the WebMCP run_whatif tool both use them.
+export const LEVER_FIELDS = ["product", "origin_region", "consumed_by", "consumed_region", "change_percent"];
+
 export function askSchema(catalog) {
 	const names = namesOf(catalog);
 	const regions = { enum: [...names.regions.keys()] };
@@ -54,7 +55,7 @@ export function askSchema(catalog) {
 			consumed_region: regions,
 			change_percent: { type: "number" },
 		},
-		required: ["product", "origin_region", "consumed_by", "consumed_region", "change_percent"],
+		required: LEVER_FIELDS,
 	};
 	// the first six regions are Total and the five world regions, which the map cannot select
 	const viewRegion = { anyOf: [{ enum: ["World", ...[...names.regions.keys()].slice(6)] }, { type: "null" }] };
@@ -134,10 +135,10 @@ export function toModelDetails(levers, catalog) {
 	if (levers.length > MAX_LEVERS) throw new Error(`the answer has more than ${MAX_LEVERS} changes`);
 	const names = namesOf(catalog);
 	return levers.map((l, n) => {
-		if (l === null || typeof l !== "object") throw new Error(`change ${n + 1} is not a change`);
+		if (l === null || typeof l !== "object" || Array.isArray(l)) throw new Error(`change ${n + 1} is not a change`);
 		const id = (kind, name) => {
 			const v = names[kind].get(name);
-			if (v === undefined) throw new Error(`change ${n + 1}: "${name}" is not in the catalogue`);
+			if (v === undefined) throw new Error(`change ${n + 1}: "${shown(name)}" is not in the catalogue`);
 			return v;
 		};
 		const by = Array.isArray(l.consumed_by) ? l.consumed_by : [];
@@ -170,7 +171,10 @@ export function leverText(l) {
 // Catalogue names of one kind (products, regions or consumers) that contain every word of the
 // query, ignoring case. For an agent that has no enums to read the names from.
 export function findNames(catalog, kind, query) {
-	const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+	const words = String(query ?? "")
+		.toLowerCase()
+		.split(/\s+/)
+		.filter(Boolean);
 	const all = [...namesOf(catalog)[kind].keys(), ...(kind === "consumers" ? [ALL] : [])];
 	return all.filter((n) => words.every((w) => n.toLowerCase().includes(w)));
 }
@@ -195,7 +199,7 @@ export function toView(answer, meta) {
 	if (answer.indicator != null) {
 		const id = INDICATORS[answer.indicator];
 		if (id === undefined || !meta.indicators.some((i) => i.id === id))
-			throw new Error(`this data has no indicator "${answer.indicator}"`);
+			throw new Error(`this data has no indicator "${shown(answer.indicator)}"`);
 		out.indicator = id;
 	}
 	if (answer.region != null) {
@@ -204,7 +208,7 @@ export function toView(answer, meta) {
 			const k = meta.countries.findIndex(
 				(_, i) => placeName(meta, i) === answer.region || meta.countries[i] === answer.region,
 			);
-			if (k < 0) throw new Error(`this data has no country "${answer.region}"`);
+			if (k < 0) throw new Error(`this data has no country "${shown(answer.region)}"`);
 			out.who = k;
 		}
 	}
@@ -214,6 +218,8 @@ export function toView(answer, meta) {
 // One chat call: the parsed answer. Errors (timeout, HTTP, unparsable) are thrown as readable
 // text; `cancel`, an AbortSignal, stops it with an AbortError.
 export async function ask({ base, model, system, schema, question, cancel }) {
+	// NOTE: one budget for both calls. An AbortSignal.any made per call stopped Cancel reaching the
+	// chat request in WebKit (tests/e2e/ask.spec.js, "Ask's Cancel leaves a run").
 	const timeout = AbortSignal.timeout(TIMEOUT_MS);
 	const signal = cancel ? AbortSignal.any([cancel, timeout]) : timeout;
 	const post = async (path, init) => {
@@ -226,7 +232,7 @@ export async function ask({ base, model, system, schema, question, cancel }) {
 			if (e.name === "AbortError") throw e;
 			if (e.name === "TimeoutError")
 				throw new Error(
-					`the model did not answer within ${TIMEOUT_MS / 1000} s. Check that the model server is running, then ask again.`,
+					`the model server did not answer ${path} within ${TIMEOUT_MS / 1000} s. Check that the model server is running, then ask again.`,
 				);
 			if (e.name === "SyntaxError")
 				throw new Error(
@@ -258,7 +264,7 @@ export async function ask({ base, model, system, schema, question, cancel }) {
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
 	});
-	if (data.choices?.[0]?.finish_reason === "length")
+	if (data?.choices?.[0]?.finish_reason === "length")
 		throw new Error("the model's answer was cut off before it finished. Ask again with a shorter question.");
 	let got;
 	try {

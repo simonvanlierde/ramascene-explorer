@@ -79,7 +79,7 @@ fewer jobs, for example, is not a benefit.
 - **Employment:** the people employed to meet the demand, shown as “jobs”. It is not full-time equivalents or new jobs.
 
 The source data records these in kg CO₂-eq, kilotonnes and thousands of people.
-The **Published scenarios · not forecasts** pill in the header opens a short note with:
+The **Published scenarios · not forecasts** pill in the header also shows whether the calculation checks passed (**Checked**). It opens a short note with:
 
 - the dataset and its DOI;
 - the engine version and the model;
@@ -88,7 +88,7 @@ The **Published scenarios · not forecasts** pill in the header opens a short no
 
 For a custom scenario, the note names where that run was computed instead. Escape closes it.
 **Details → Method** explains the model and the numerical checks.
-**Checks passed** means those calculation checks passed. It does not mean that a scenario is realistic.
+**Checked** means those calculation checks passed. It does not mean that a scenario is realistic.
 
 ## Navigate and share
 
@@ -200,6 +200,15 @@ the same job ([the 2011 baseline](scenarios.md#the-2011-baseline)).
 Choose a published scenario to return to the stored results.
 While a custom result is shown, links to other sites open in a new tab and say so.
 Leaving the page would lose the result.
+
+### Ask in plain words
+
+Opened with `?ask=<model server>`, the page adds an **Ask** panel under the custom scenario. Type a
+question, such as "What if European car makers used 20% less steel?". A language model you run
+picks the change from the same lists as the form, or a new view of the map, and the page's
+engine computes the result. The panel lists the changes the model chose, under its own words,
+so you can check them. The model never produces a number. The question and the lists' names go
+to that model server; [interface.md](interface.md#ask) says what it needs.
 
 ## Live scenarios (optional)
 

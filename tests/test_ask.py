@@ -147,7 +147,7 @@ PUBLISHED = {
 @pytest.mark.parametrize("scenario", PUBLISHED)
 def test_run_whatif_matches_a_published_scenario(scenario):
     assert STORE, "BROWSER_ENGINE_DATA is not set; fetch the browser store, see docs/browser-engine.md"
-    store = ne.open_store(STORE)
+    store = ne.Store(STORE)
     reference = json.loads((ROOT / "data/results.json").read_text(encoding="utf-8"))
     published = next(s for s in reference["scenarios"] if s["id"] == scenario)
     got = ask.run_whatif(store, [PUBLISHED[scenario]])
@@ -163,3 +163,9 @@ def test_run_whatif_matches_a_published_scenario(scenario):
     print(f"worst relative difference: {worst:.2e}")
     # NOTE: test_published_scenarios_match_ramascene holds all 155 to 1e-8 (float32 store, 5.5e-9 measured)
     assert worst <= 1e-8
+
+
+def test_a_huge_or_missing_value_gets_the_page_message():
+    lever = CASES["lever"] | {"change_percent": 10**400}
+    with pytest.raises(ValueError, match="the change must be a number"):
+        ask.to_model_details([lever], CATALOG)
