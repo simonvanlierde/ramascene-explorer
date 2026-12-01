@@ -79,6 +79,21 @@ fewer jobs, for example, is not a benefit.
 - **Employment:** the people employed to meet the demand, shown as “jobs”. It is not full-time equivalents or new jobs.
 
 The source data records these in kg CO₂-eq, kilotonnes and thousands of people.
+Each is one row of RaMa-Scene's extensions, built from EXIOBASE 3.3's accounts by its
+[build script](https://github.com/CMLPlatform/ramascene/blob/master/python_ini/devScripts/script/create_numpy_objects_v3.py)
+with the weights in
+[`indicators_v3.txt`](https://github.com/CMLPlatform/ramascene/blob/master/python_ini/devScripts/data/auxiliary/indicators_v3.txt):
+
+- **GHG** (“GHG emissions: Total”) adds CO₂, CH₄ and N₂O from combustion, other processes and waste, and
+  SF₆, HFCs and PFCs. It weights them by the 100-year global warming potentials of the IPCC's Fourth
+  Assessment Report (2007): 25 for CH₄, 298 for N₂O and 22,800 for SF₆. EXIOBASE gives HFCs and PFCs
+  already in CO₂-eq. No land-use change row is among them.
+- **Metal ores** (“Domestic Extraction Used - Metal Ores - Total”) adds EXIOBASE's 12 used-extraction
+  rows for metal ores: uranium and thorium, iron, copper, nickel, bauxite and aluminium, gold,
+  platinum-group metals, silver, lead, tin, zinc, and other non-ferrous ores. It counts the ore
+  extracted, not its metal content, and leaves out unused extraction such as overburden.
+- **Employment** (“Employment: Total”) adds EXIOBASE's six counts of people employed: low-, medium- and
+  high-skilled, men and women. Hours worked are a separate row the explorer does not use.
 The **Published scenarios · not forecasts** pill in the header also shows whether the calculation checks passed (**Checked**). It opens a short note with:
 
 - the dataset and its DOI;

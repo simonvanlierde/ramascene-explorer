@@ -52,6 +52,11 @@ engine:
 data what="all":
     scripts/fetch-data.sh {{ quote(what) }}
 
+# Recompute a published scenario's world totals from the browser store, fetched first if missing (an 803 MB download).
+reproduce scenario="coal-power-china":
+    [ -e "${BROWSER_ENGINE_DATA:-data/browser-engine}/manifest-v3.json" ] || scripts/fetch-data.sh store
+    uv run python pipeline/reproduce.py {{ quote(scenario) }}
+
 # Build the page and run the browser tests; extra arguments reach Playwright (`just e2e --project=light`).
 e2e *args:
     pnpm build

@@ -49,8 +49,7 @@ itself. Both are compared with `../data/results.json`, relative to each value.
 <!-- /scenario-table -->
 
 The numpy engine's gap is the float32 storage of the store. The WebAssembly engine on the same store is also
-5.5e-9 from RaMa-Scene. A one-off comparison on 26 November 2026 found the two engines 1.6e-15 apart
-elementwise on all 156 runs.
+5.5e-9 from RaMa-Scene.
 With float64 inputs and an independent inverse, pymrio reproduces RaMa-Scene to rounding.
 So RaMa-Scene, pymrio and the numpy engine agree on the maths of the scenario edits.
 
