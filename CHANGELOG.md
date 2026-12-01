@@ -16,6 +16,12 @@ follow [Semantic Versioning](https://semver.org/).
 - Tests for the checksum checks in `scripts/fetch-data.sh`: keeping a matching file, replacing a
   stale file after a valid download, and exiting 1 while leaving the old file on a mismatch.
 
+### Changed
+
+- `release.yml` makes the release from `.github/release-notes.md` instead of a draft saved by
+  hand, and refuses a tag whose release is already published before it builds. v0.9.0 was
+  published by hand while the workflow was building, so it has no attached files.
+
 ### Removed
 
 - The claim that the numpy and WebAssembly engines agree to 1.6e-15, which no script in the

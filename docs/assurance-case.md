@@ -74,5 +74,5 @@ good one from a bad one, so it labels a live result with its origin.
 - The `embodied.parquet` attestation says this workflow vouched for a file
   with that hash, not that it ran `pipeline/precompute.py`: the file is built locally.
 - The deployed site is not checked against the release tarball, since
-  `cloudflare.yml` deploys every push to `main`, which may be later than the tag. A `v*` tag is not checked to
-  be on `main`; `release.yml` publishes only a draft release, which only the maintainer can save.
+  `cloudflare.yml` deploys every push to `main`, which may be later than the tag. `release.yml` makes the
+  release only for a `v*` tag on `main` that matches `package.json`, and only the maintainer can push one.
