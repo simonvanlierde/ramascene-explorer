@@ -71,8 +71,9 @@ of GitHub's attestation store.
 Releases are immutable once published, so `release.yml` makes the release itself: it
 creates a draft, attaches the files and publishes it. Do not make a `v*` release by hand.
 
-1. In the release pull request, replace `.github/release-notes.md` with the new notes. Its
-   first line is `<!-- vX.Y.Z -->`, the new tag.
+1. In the release pull request, replace `.github/release-notes.md` with the new notes. Keep its
+   first line as `<!-- vX.Y.Z -->` with the new tag, and write the notes below it. The workflow
+   checks that line and leaves it out of the release.
 2. After it merges, push the signed tag (below). `release.yml` checks the tag, the notes and
    that no release exists yet, builds and attests the files, makes the release and publishes
    it, and Zenodo archives the published release.

@@ -1,9 +1,8 @@
-<!-- v0.9.0 -->
+<!-- v0.9.1 -->
 RaMa-Scene Explorer traces the supply chains behind a country's consumption, using EXIOBASE data for 2011, and lets you change one thing in that economy to see what follows.
 
-- **Ask in plain words.** Open the page with `?ask=` and a model server you run, such as Ollama or vLLM. A question like "What if European car makers used 20% less steel?" becomes a view or a scenario. The model only picks names from the catalogue. The page's engine computes every number, and the panel lists the changes the model chose so you can check them. [How to set it up](https://github.com/simonvanlierde/ramascene-explorer/blob/main/docs/interface.md#ask)
-- **Tools for browser agents.** In Chrome's WebMCP origin trial, the page offers an agent three tools: `find_names`, `show_view` and `run_whatif`. [WebMCP](https://github.com/simonvanlierde/ramascene-explorer/blob/main/docs/interface.md#webmcp)
-- **The same scenarios from Python.** `pipeline/numpy_engine.py` runs browser scenarios with NumPy. It matches RaMa-Scene's published results to 5.5e-9 on all 155 scenarios. [Use the engine from Python](https://github.com/simonvanlierde/ramascene-explorer/blob/main/docs/browser-engine.md#use-the-engine-from-python)
-- **A clearer replay.** In What if…, the new colour runs along each changing band, from where the flow is released to where it is consumed.
+- **Check a headline number yourself.** `just reproduce coal-power-china` recomputes the README's −735 Mt CO₂-eq from the published data with the Python engine and prints it beside the published value. [How it works](https://github.com/simonvanlierde/ramascene-explorer/blob/main/docs/browser-engine.md#use-the-engine-from-python)
+- **Know what each indicator counts.** The reading guide now says which gases and warming factors (IPCC AR4 GWP100) make up greenhouse-gas emissions, and which EXIOBASE rows make up metal ores and jobs. [Units](https://github.com/simonvanlierde/ramascene-explorer/blob/main/docs/page.md#units-and-calculation-checks)
+- **Releases with their files.** The release workflow now makes the release itself, so each release carries the attested site build, its SBOM and checksums. v0.9.0 has none of these.
 
-The [changelog](https://github.com/simonvanlierde/ramascene-explorer/blob/main/CHANGELOG.md#090---2026-12-01) lists every change, including the security headers and the data files that any site can now read.
+The [changelog](https://github.com/simonvanlierde/ramascene-explorer/blob/main/CHANGELOG.md#091---2026-12-01) lists every change.
