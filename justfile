@@ -52,7 +52,7 @@ engine:
 data what="all":
     scripts/fetch-data.sh {{ quote(what) }}
 
-# Recompute a published scenario's world totals from the browser store, fetched first if missing (an 803 MB download).
+# Recompute a published scenario's world totals from the browser store (downloads the 803 MB store if missing).
 reproduce scenario="coal-power-china":
     [ -e "${BROWSER_ENGINE_DATA:-data/browser-engine}/manifest-v3.json" ] || scripts/fetch-data.sh store
     uv run python pipeline/reproduce.py {{ quote(scenario) }}

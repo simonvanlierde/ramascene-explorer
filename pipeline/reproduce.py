@@ -2,10 +2,11 @@
 
     just reproduce coal-power-china
 
-It runs the scenario's steps from data/results.json through numpy_engine.py on the store in BROWSER_ENGINE_DATA
-(default data/browser-engine) and prints, per indicator, the world baseline, the change and the change data/results.json
-publishes. The totals differ only by the store's float32 rounding (5.5e-9 relative at worst,
-tests/test_numpy_engine.py), so a change agrees to about seven significant digits.
+Runs the scenario's steps from data/results.json through numpy_engine.py on the store in BROWSER_ENGINE_DATA
+(default data/browser-engine). For each indicator, prints the recomputed world change, its share of the
+baseline, and the published change from data/results.json. Totals differ only by the store's float32
+rounding (at most 5.5e-9 relative; see tests/test_numpy_engine.py), so changes agree to about seven
+significant digits.
 """
 
 import json
@@ -16,7 +17,7 @@ from pathlib import Path
 import numpy_engine as ne
 
 ROOT = Path(__file__).resolve().parent.parent
-# kg CO2 eq is printed in Mt, as the page does; the other units as the data has them.
+# Print kg CO2 eq in Mt to match the page; keep the other units as stored.
 SCALE = {"kg CO2 eq": (1e9, "Mt CO2-eq"), "1000 p": (1.0, "thousand people"), "kt": (1.0, "kt")}
 
 
