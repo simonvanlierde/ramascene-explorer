@@ -15,9 +15,17 @@ RESULTS = json.loads((ROOT / "data/results.json").read_text(encoding="utf-8"))
 
 
 def test_an_unknown_scenario_names_the_published_ones():
-    with pytest.raises(ValueError, match=r"no published scenario 'nope'; choose one of: .*coal-power-china"):
-        # the name is checked before the store is read, so no store is needed
-        reproduce.world_changes(None, RESULTS, "nope")  # ty: ignore[invalid-argument-type]
+    with pytest.raises(ValueError, match=r"no published scenario 'nope'; data/results\.json lists"):
+        reproduce.published(RESULTS, "nope")
+    with pytest.raises(ValueError, match="no published scenario 'baseline'"):
+        reproduce.published(RESULTS, "baseline")
+
+
+def test_an_unknown_scenario_exits_before_any_download(monkeypatch):
+    monkeypatch.delenv("BROWSER_ENGINE_DATA", raising=False)
+    monkeypatch.setattr(reproduce.subprocess, "run", lambda *a, **k: pytest.fail("fetched the store"))
+    with pytest.raises(SystemExit, match="reproduce: no published scenario 'coal-power-chna'"):
+        reproduce.main("coal-power-chna")
 
 
 # as test_numpy_engine.py: with CI set, a missing store fails instead of skipping
@@ -36,3 +44,17 @@ def test_the_readme_figure_comes_back_from_the_store():
     # README.md, "Try it": world greenhouse-gas emissions fall by 735 Mt CO2-eq (1.9%)
     assert round(rows[5]["change"] / 1e9) == -735
     assert round(rows[5]["change"] / rows[5]["baseline"] * 100, 1) == -1.9
+
+
+@pytest.mark.store
+@pytest.mark.skipif(
+    not STORE and not os.environ.get("CI"),
+    reason="set BROWSER_ENGINE_DATA to the browser store (docs/browser-engine.md)",
+)
+def test_prints_the_figures_the_docs_quote(capsys):
+    assert STORE, "BROWSER_ENGINE_DATA is not set; fetch the browser store, see docs/browser-engine.md"
+    reproduce.main("coal-power-china")
+    out = capsys.readouterr().out
+    # README.md and docs/browser-engine.md quote this line
+    assert "GHG emissions: Total: -734.6 Mt CO2-eq (-1.91%), published -734.6" in out
+    assert "Domestic Extraction Used - Metal Ores - Total: -5.8 Mt" in out

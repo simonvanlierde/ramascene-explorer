@@ -164,7 +164,9 @@ jobs:
           if ! state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1); then
             case $state in
               *"release not found"*)
-                gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes-file .github/release-notes.md
+                # without the <!-- vX.Y.Z --> line, which is for the tag check only
+                tail -n +2 .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+                gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
                 state=true ;;
               *) echo "$state" >&2; exit 1 ;;
             esac

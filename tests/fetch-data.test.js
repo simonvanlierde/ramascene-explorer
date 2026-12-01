@@ -1,17 +1,32 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+const dirs = [];
+after(() => {
+	for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
 
 // A copy of the script in a scratch checkout, with a curl on PATH that records that it ran and,
-// given a body, writes it to its --output file as a download would.
+// given a body, writes it to its --output file as a download would. It finds the file by the long
+// flag, so the script must keep passing --output rather than -o.
 function checkout({ pinned, named = pinned, body, existing }) {
 	const dir = mkdtempSync(join(tmpdir(), "fetch-data-"));
+	dirs.push(dir);
 	mkdirSync(join(dir, "scripts"));
 	mkdirSync(join(dir, "data"));
 	mkdirSync(join(dir, "bin"));

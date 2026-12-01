@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-01
+
 ### Added
 
 - `just reproduce <scenario>` recomputes a published scenario's world totals from the browser store
@@ -18,8 +20,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- `release.yml` makes the release from `.github/release-notes.md` instead of a draft saved by
-  hand, and refuses a tag whose release is already published before it builds. v0.9.0 was
+- A release is now made by `release.yml` from `.github/release-notes.md` instead of a draft saved by
+  hand. The workflow refuses a tag whose release is already published, before it builds. v0.9.0 was
   published by hand while the workflow was building, so it has no attached files.
 
 ### Removed
@@ -574,7 +576,8 @@ First release.
 - The whole view in the query string, so every view can be shared. Links of
   the form `?scenario=&indicator=&region=` still open their run.
 
-[Unreleased]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.6.0...v0.7.0
