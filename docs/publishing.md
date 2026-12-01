@@ -68,17 +68,18 @@ of GitHub's attestation store.
 
 ## Release
 
-Releases are immutable once published, so `release.yml` attaches the files to a draft and
-publishes it:
+Releases are immutable once published, so `release.yml` makes the release itself: it
+creates a draft, attaches the files and publishes it. Do not make a `v*` release by hand.
 
-1. Write the notes and save them as a draft release for the new tag, `vX.Y.Z`. Do not
-   publish it.
-2. Push the signed tag (below). `release.yml` builds and attests the files, uploads them to
-   the draft and publishes it, and Zenodo archives the published release.
+1. In the release pull request, replace `.github/release-notes.md` with the new notes. Its
+   first line is `<!-- vX.Y.Z -->`, the new tag.
+2. After it merges, push the signed tag (below). `release.yml` checks the tag, the notes and
+   that no release exists yet, builds and attests the files, makes the release and publishes
+   it, and Zenodo archives the published release.
 
-If the tag went out before the draft, save the draft and re-run the failed job. A published
-release cannot be fixed: release a new version. A `data-*` release is made by hand: upload
-its files to the draft before you publish it.
+If the upload job fails, re-run it: it reuses the draft it made. A published release cannot
+be fixed: release a new version. A `data-*` release is made by hand: upload its files to the
+draft before you publish it.
 
 ## Tags
 
