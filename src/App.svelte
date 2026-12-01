@@ -238,7 +238,7 @@ const mirror = $derived(
 const worldCard = $derived(
 	ready && whatif && ui.who !== WORLD ? (live ? worldTotal(liveData(live.job).results, "live", ui.indicator) : worldTotal(data.results, run, ui.indicator)) : null,
 );
-// Checks passed only for engine output whose every published run passed every check,
+// "Checked" only for engine output whose every published run passed every check,
 // and never while a run those checks did not cover is on screen
 const verified = $derived(
 	!live && data?.data_kind === "exiobase-v3" && data.checks?.published_passed_every_check === true,
