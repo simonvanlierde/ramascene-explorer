@@ -82,11 +82,11 @@ Data colours and the scales that use them are in `src/lib/flows.js`.
 ## First-load size
 
 A cold first load of the live page, up to the default What if… run, transfers
-about 1.12 MB (1,115,376 bytes, headers included) and unpacks to 1.85 MB. Data is
+about 1.12 MB (1,115,398 bytes, headers included) and unpacks to 1.84 MB. Data is
 0.90 MB of that: `results.json` (64 KB compressed) and the map geometry (28 KB) from the
 static host, and three range requests into `embodied.parquet` on the data host (the
 footer, 132 KB; the baseline, 343 KB; the default run, 330 KB). The rest is the script
-(117 KB), fonts (91 KB), CSS (9 KB) and HTML (2 KB). Measured on 2026-12-01, median of
+(115 KB), fonts (92 KB), CSS (9 KB) and HTML (2 KB). Measured on 2026-12-01, median of
 three loads with the cache off:
 
 ```sh
