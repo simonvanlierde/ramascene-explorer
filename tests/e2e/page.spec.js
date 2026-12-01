@@ -277,6 +277,13 @@ test("a click on a country selects it on the flat map, the zoomed map and the gl
 	}
 });
 
+test("a click on the already-selected country opens the Sankey panel", async ({ page }) => {
+	await page.goto(`${FIXTURE}&region=ES`);
+	await ready(page);
+	await page.locator('.rg[data-region="ES"]').click();
+	await expect(page.locator("#tab-sankey")).toHaveAttribute("aria-selected", "true");
+});
+
 test("the globe turns to a country picked in the country box", async ({ page }) => {
 	await page.goto("?map=globe");
 	await ready(page);
@@ -918,6 +925,7 @@ test("on a phone the touch targets are 44 px, the rail tabs 36 px and 44 px apar
 			return { name: (e.textContent ?? "").trim().slice(0, 30), ok: at(-21) && at(21) };
 		}),
 	);
+	// #184 merged the two header trust pills into one, so the pills and tokens number two, not three
 	expect(reach.length).toBeGreaterThanOrEqual(2);
 	for (const r of reach) expect(r.ok, `hit area of ${r.name}`).toBe(true);
 	// the author link is 44 px tall; WebKit gives the pill below it the last pixel

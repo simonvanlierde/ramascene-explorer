@@ -231,7 +231,9 @@ ranges.
   `https://ramascene-data.simonvanlierde.com/`) names the host, and the build bakes it in as
   `VITE_DATA_ORIGIN`. The page then reads both files from that host by their hashes, and
   `hosting/check.js` checks ranges, CORS and caching there. `results.json` and the store's
-  manifest still ship with the page, so each deployment names its own data.
+  manifest still ship with the page, so each deployment names its own data. `public/_headers`
+  sends `Access-Control-Allow-Origin: *` on them too, so other tools can read them
+  ([data endpoints](interface.md#data-endpoints)); `hosting/check.js` checks that as well.
 - Every deploy and preview needs the variable: without it, `cloudflare.yml` stops before it
   uploads anything. A build without it, such as `pnpm build` for the tests, reads the data
   next to the page.

@@ -6,8 +6,8 @@
 // MUTATION_BASE overrides the base.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { matchesGlob } from "node:path";
 import process from "node:process";
+import { changedRanges } from "./diff-ranges.js";
 
 const git = (...args) => {
 	const run = spawnSync("git", args, { encoding: "utf8", maxBuffer: 268_435_456 });
@@ -20,23 +20,7 @@ const base = git("merge-base", "HEAD", process.env.MUTATION_BASE ?? "origin/main
 const diff = git("diff", "-U0", "--no-renames", "--diff-filter=AM", base, "--", "src");
 const config = JSON.parse(readFileSync("stryker.config.json", "utf8"));
 
-const ranges = new Map();
-let current = null;
-let previous = "";
-for (const row of diff.split("\n")) {
-	// A file header is `--- a/x` then `+++ b/x`; an added line can also start with `+++ `.
-	const header = row.startsWith("+++ ") && previous.startsWith("--- ");
-	previous = row;
-	if (header) {
-		const name = row.slice(6);
-		current = config.mutate.some((glob) => matchesGlob(name, glob)) ? name : null;
-	}
-	const hunk = current && /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(row);
-	if (!hunk) continue;
-	const start = Number(hunk[1]);
-	const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
-	if (count > 0) ranges.set(current, [...(ranges.get(current) ?? []), `${start}-${start + count - 1}`]);
-}
+const ranges = changedRanges(diff, config.mutate);
 
 if (ranges.size === 0) {
 	console.log(`No mutated source changed since ${base.slice(0, 9)}: nothing to run.`);

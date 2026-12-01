@@ -1748,7 +1748,8 @@ details.more summary {
   margin-top: 5px;
 }
 /* kept in the page, empty, so its later message is announced; no gap while empty */
-#live-broad:empty {
+#live-broad:empty,
+#ask-error:empty {
   margin: 0;
 }
 #live .hint.bad,
@@ -2075,8 +2076,14 @@ details.more summary {
     padding: 0 8px;
     font-size: 12px;
   }
+  /* hidden from sight only: "Checked" stays in the pill's accessible name */
   .top .pill.ok .chk {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .top .pill.unverified {
     height: auto;
@@ -2385,12 +2392,20 @@ details.more summary {
   #live input,
   #live .go,
   #live summary,
+  #ask input,
+  #ask .go,
+  #ask-cancel,
   .hint .chipb,
   .fn .chipb,
   .gridpick select,
   .cb input,
   .rail .all {
     min-height: 44px;
+  }
+  /* iOS zooms the page when a field under 16 px takes focus */
+  #live input,
+  #ask input {
+    font-size: 16px;
   }
   .rail {
     gap: 8px;

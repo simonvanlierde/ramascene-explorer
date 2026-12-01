@@ -14,8 +14,10 @@ You can:
   with the keyboard. Escape closes them and puts the focus back where you were;
 - read the flows the map draws as a table, in Details → Table;
 - use a dark theme, which follows your device's setting until you pick one in the header;
-- skip the animated replay in What if…: if your device asks for reduced motion, the page
-  shows the result at once;
+- skip the animated replay in What if…, including the colour that runs along each changing
+  band: if your device asks for reduced motion, the page shows the result at once;
+- with `?ask=`, type a question in the Ask panel: its answer, the changes the model chose and
+  any error are read out, and on a phone the answer stays in view;
 - use it on a phone, where the page does not scroll sideways.
 
 ## How accessible RaMa-Scene Explorer is
@@ -48,7 +50,7 @@ format, ask and we'll send it.
 These automatic checks run on every proposed change to RaMa-Scene Explorer:
 
 - [axe-core](https://github.com/dequelabs/axe-core) scans the map, Details, the phone's selection
-  sheet, the header's note and the custom scenario form for WCAG 2.0, 2.1 and 2.2 level A and AA
+  sheet, the header's note, the custom scenario form and the Ask panel for WCAG 2.0, 2.1 and 2.2 level A and AA
   problems, in the light and the dark theme.
 - The same tests run in Chromium, Firefox and WebKit (the engine Safari uses), on desktop and
   phone screen sizes.
@@ -66,7 +68,7 @@ RaMa-Scene Explorer needs HTML, CSS and JavaScript to work.
 
 Prepared: 6 November 2026
 
-Last reviewed: 6 November 2026
+Last reviewed: 1 December 2026
 
 Next review: within 12 months of the last review, or at the next major release if that comes first.
 

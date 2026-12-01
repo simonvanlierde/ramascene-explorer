@@ -24,7 +24,8 @@ import LiveTotals from "./LiveTotals.svelte";
 import Picker from "./Picker.svelte";
 import { ui } from "./view.svelte.js";
 
-// onflows(job, text, clauses): shows a finished job's flows on the map; true if it had flows to show
+// onflows(job, text, clauses, asked): shows a finished job's flows on the map; true if it had flows to
+// show. asked: Ask or a WebMCP tool ran it, not this form, so the sheet stays as it is
 // onnews(text, alert): every status message, for a live region outside the selection sheet
 // onscreen: the custom run is the one the map shows
 let { api, browser = false, onscreen = false, onflows, onnews } = $props();
@@ -111,6 +112,8 @@ function toggle() {
 export async function catalogue() {
 	ensureConnected();
 	if (!browser) return null;
+	// Ask and the WebMCP tools have no Try again of their own: a failed load is tried again here
+	if (unreachable) connect();
 	// a reconnect (Cancel, a stopped worker) replaces the promise and the old one resolves null
 	let p;
 	let c;
@@ -131,7 +134,7 @@ export async function runScenario(scenario) {
 		say(text, true);
 		return { ok: false, text };
 	}
-	return execute(scenario);
+	return execute(scenario, true);
 }
 // For the Ask panel: true while a run, its own or the form's, is computing.
 export function isRunning() {
@@ -275,7 +278,7 @@ async function submit(event) {
 }
 
 // Runs a scenario and shows it on the map; both Run and the Ask panel come here.
-async function execute(scenario) {
+async function execute(scenario, asked = false) {
 	let result = { ok: false, text: "" };
 	running = true;
 	cancelled = false;
@@ -303,7 +306,7 @@ async function execute(scenario) {
 		const duration = done.duration_s < 0.1 ? msg.form.lessThan : done.duration_s.toFixed(1);
 		let text = browser ? msg.form.computed(duration) : msg.form.finished(done.id, duration);
 		try {
-			mapped = onflows?.(done, liveText(done, catalog), liveClauses(done, catalog)) === true;
+			mapped = onflows?.(done, liveText(done, catalog), liveClauses(done, catalog), asked) === true;
 			if (mapped)
 				text += msg.form.mapped(ui.mode === "whatif");
 		} catch (e) {

@@ -7,7 +7,6 @@ import {
 	applyView,
 	ask as askReal,
 	askSchema,
-	askUrl,
 	DETAIL,
 	findNames,
 	INDICATORS,
@@ -17,6 +16,7 @@ import {
 	toView,
 } from "../src/lib/ask.js";
 import { WORLD } from "../src/lib/flows.js";
+import { askUrl } from "../src/lib/live.js";
 
 // ask() uses the global fetch: each call here names the fake it runs against
 const realFetch = globalThis.fetch;
@@ -196,7 +196,7 @@ test("ask turns failures into readable errors", async () => {
 				throw Object.assign(new Error("t"), { name: "TimeoutError" });
 			},
 		}),
-		/did not answer within/,
+		/did not answer \/(models|chat\/completions) within/,
 	);
 	for (const content of ["no json", null, "42", '"a string"', "[1]", "null"])
 		await assert.rejects(
@@ -205,6 +205,7 @@ test("ask turns failures into readable errors", async () => {
 			String(content),
 		);
 	await assert.rejects(ask({ ...args, fetchFn: async () => Response.json({}) }), /not valid JSON/);
+	await assert.rejects(ask({ ...args, fetchFn: async () => Response.json(null) }), /not valid JSON/);
 	// a 200 whose body is not JSON (a proxy's HTML page)
 	await assert.rejects(
 		ask({ ...args, fetchFn: async () => new Response("<html>login</html>") }),
@@ -221,7 +222,7 @@ test("ask turns failures into readable errors", async () => {
 				},
 			}),
 		}),
-		/did not answer within/,
+		/did not answer \/(models|chat\/completions) within/,
 	);
 });
 

@@ -6,23 +6,26 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01
+
 ### Added
 
 - `pnpm mutation:diff` runs Stryker on the lines a branch changed and lists the survivors; the
-  `mutation` workflow runs it on ready pull requests, as an advisory check.
+  `mutation` workflow runs it on ready pull requests that change the mutated page code, as an
+  advisory check.
 - The What if… replay runs the new colour along each band that changes, from where the flow is
   released to where it is consumed, once; with reduced motion the bands fade as before.
 - `pipeline/numpy_engine.py` runs browser scenarios from Python with numpy and scipy, on the same
   store and with the same maths as the page. It matches RaMa-Scene's published results to 5.5e-9 on the
   155 scenarios and the baseline (the float32 storage floor); a one-off comparison on 26 November 2026 found it 1.6e-15
-  from the page's engine. See
+  from the page's engine. It refuses a store with a missing or truncated shard. See
   [browser-engine.md](docs/browser-engine.md#use-the-engine-from-python).
 - `pipeline/ask.py` brings the WebMCP tools' `find_names` and `run_whatif` to Python: catalogue names
   in, the numpy engine's totals and flows out, with the page's checks and error messages. It reads a
   local copy of the store. See
   [browser-engine.md](docs/browser-engine.md#use-the-engine-from-python).
 - The agreement table in `brightway-check/` gains a scenario table: the numpy engine and pymrio on the
-  155 published scenarios.
+  155 published scenarios and the baseline.
 - In a browser with WebMCP (Chrome's origin trial or flag), the page registers three tools for
   an agent in that browser: `find_names`, `show_view` and `run_whatif`, the Ask panel's contract
   without a model server. With `?api=` it registers none. See
@@ -41,20 +44,38 @@ follow [Semantic Versioning](https://semver.org/).
   `--items`, `--rescore` (score the logs again from their raw answers) and counts wrong lever
   fields per kind; the label set gates the run (exit 1 below 148 of 153). `compare.py --flips`
   counts items scored differently between repeat runs.
+- The deployed site sends `Access-Control-Allow-Origin: *` on its `data/` files, so other pages
+  and tools can read `results.json` and the store manifest. The
+  [data endpoints](docs/interface.md#data-endpoints) are listed.
 
 ### Changed
 
 - The page's text is in one message catalog, `src/lib/messages.js`, and every number and sorted
   list uses its one `LOCALE`. The Ask panel's wording (`src/lib/ask.js`, which the eval reads
   too) and the data-reload error stay outside it. Contributed translations are welcome
-  ([roadmap](docs/roadmap.md)). The page reads as before.
+  ([roadmap](docs/roadmap.md)).
+- The header has one pill: **Published scenarios · not forecasts**, with **Checked** when the
+  calculation checks passed. The sidebar is wider (340 px), and wider still while the custom form
+  is open.
+- The Flows summary cards and a second click on the selected country open **Sankey & table**.
+  The line under the headline and the "See what one change does" link are gone.
+- The page's text on the checks, the model and the custom form is shorter and says exactly what
+  each check covers.
+- `?api=` is refused when its value ends in a bare `?` or `#`, as `?ask=` is.
+- The full Content-Security-Policy is a response header in `public/_headers`, not a `<meta>`
+  tag, so it also covers the workers. A host that serves `dist/` must send that header. The site
+  also sends `Referrer-Policy: no-referrer`, so a request to `?ask=` or `?api=` carries no
+  `Referer`.
+- The What if… strip says a change in words ("less than 0.01% lower than in 2011"); the map and
+  the sentence keep the signed figure. The no-data state is a card that names the command to run.
+- A release is now published by `release.yml` when its signed tag is pushed: save the notes as a
+  draft release for the tag first ([publishing.md](docs/publishing.md#release)).
 
 ### Fixed
 
-- The Python scenario driver rejects missing or truncated Zarr shards when it opens the local store.
-  This prevents missing data from silently entering scenario results as zeros.
-- The Ask eval README gave Gemma-4-26B-A4B 135 of 153 label questions; the logs had been
-  scored by an older scorer that compared names, not EXIOBASE leaves. Scored again, it is 151.
+- `?region=MT` draws Malta's ring and bands; the map's outlines have no Malta, so it had none.
+- On a wide screen the selected country's Sankey label no longer runs into its value
+  ("Germany1,000 Mt CO₂-eq"), and a flow label no longer covers the selected country's ring.
 
 ## [0.8.0] - 2026-11-15
 
@@ -532,7 +553,8 @@ First release.
 - The whole view in the query string, so every view can be shared. Links of
   the form `?scenario=&indicator=&region=` still open their run.
 
-[Unreleased]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/simonvanlierde/ramascene-explorer/compare/v0.5.0...v0.6.0

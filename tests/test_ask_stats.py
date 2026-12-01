@@ -489,8 +489,9 @@ def test_label_gate_counts_153_scenarios():
 def test_items_name_scored_scenarios():
     # runs in CI, where the browser store is absent and the catalogue test above skips
     ids = scored_ids()
-    bad = [it["scenario"] for it in json.loads(REPO_ITEMS.read_text())["paraphrase"] if it["scenario"] not in ids]
-    assert bad == []
+    paraphrased = [it["scenario"] for it in json.loads(REPO_ITEMS.read_text())["paraphrase"]]
+    assert [s for s in paraphrased if s not in ids] == []
+    assert len(paraphrased) == len(set(paraphrased))  # one scenario each, so a split by scenario holds
 
 
 def test_paraphrases_do_not_copy_a_label():

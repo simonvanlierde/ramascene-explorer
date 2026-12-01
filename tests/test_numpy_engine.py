@@ -344,12 +344,12 @@ def fixture_store(directory, source=ROOT / "tests/fixture-store", **over):
 
 @pytest.mark.parametrize("residual", [1e-16, 1e-9])
 def test_store_reads_the_fixture(tmp_path, residual):
-    store = ne.open_store(fixture_store(tmp_path, baseline_residual=residual))
+    store = ne.Store(fixture_store(tmp_path, baseline_residual=residual))
     assert np.array_equal(store.read("M", [3, 1], [0, 2]), MATRIX.astype(np.float32).astype(float)[[3, 1]][:, [0, 2]])
 
 
 def test_store_reads_rows_in_the_order_asked(tmp_path):
-    store = ne.open_store(fixture_store(tmp_path))
+    store = ne.Store(fixture_store(tmp_path))
     for name, matrix in (("M", MATRIX), ("P", PAIRS)):
         want = matrix.astype(np.float32).astype(float)
         assert np.array_equal(store.read(name, range(len(want))), want)
@@ -360,7 +360,7 @@ def test_store_reads_rows_in_the_order_asked(tmp_path):
 
 @pytest.mark.parametrize(("rows", "columns"), [([4], None), ([-1], None), ([0], [3]), ([0], [-1])])
 def test_store_refuses_an_index_outside_the_matrix(tmp_path, rows, columns):
-    store = ne.open_store(fixture_store(tmp_path))
+    store = ne.Store(fixture_store(tmp_path))
     with pytest.raises(IndexError if -1 not in rows + (columns or []) else ValueError):
         store.read("M", rows, columns)
 
@@ -371,7 +371,7 @@ def test_store_refuses_non_finite_values(tmp_path):
     zarr.open_array(source / "M", mode="r+")[2, 0] = np.nan
     info = json.loads((source / "info.json").read_text())
     info["M"]["shard_bytes"][1] = (source / "M/c/1/0").stat().st_size
-    store = ne.open_store(fixture_store(tmp_path, source, arrays=info))
+    store = ne.Store(fixture_store(tmp_path, source, arrays=info))
     with pytest.raises(ValueError, match="invalid matrix values"):
         store.read("M", [2])
 
@@ -383,7 +383,7 @@ def test_store_refuses_an_incomplete_shard(tmp_path, damage):
     directory = fixture_store(tmp_path, source)
     shard = source / "M/c/1/0"
 
-    store = ne.open_store(directory)
+    store = ne.Store(directory)
     assert np.array_equal(store.read("M", [3]), MATRIX.astype(np.float32).astype(float)[[3]])
     if damage == "missing":
         shard.unlink()
@@ -391,7 +391,46 @@ def test_store_refuses_an_incomplete_shard(tmp_path, damage):
         shard.write_bytes(shard.read_bytes()[:-1])
 
     with pytest.raises(ValueError, match=r"M/c/1/0"):
-        ne.open_store(directory)
+        ne.Store(directory)
+
+
+@pytest.mark.parametrize(
+    "sizes",
+    [None, "94", [], [94], [94, 62, 1], [94, 0], [94, -1], [True, 62], [94, 62.0]],
+    ids=repr,
+)
+def test_store_refuses_a_bad_shard_manifest(tmp_path, sizes):
+    info = json.loads((ROOT / "tests/fixture-store/info.json").read_text())
+    if sizes is None:
+        del info["M"]["shard_bytes"]
+    else:
+        info["M"]["shard_bytes"] = sizes
+    with pytest.raises(ValueError, match="M: invalid browser shard manifest"):
+        ne.Store(fixture_store(tmp_path, arrays=info))
+
+
+def test_store_refuses_a_shard_that_is_a_directory(tmp_path):
+    source = tmp_path / "src"
+    shutil.copytree(ROOT / "tests/fixture-store", source)
+    shard = source / "M/c/1/0"
+    shard.unlink()
+    shard.mkdir()
+    with pytest.raises(ValueError, match=r"invalid browser shard: M/c/1/0"):
+        ne.Store(fixture_store(tmp_path, source))
+
+
+def test_store_refuses_a_manifest_without_its_arrays(tmp_path):
+    directory = fixture_store(tmp_path)
+    manifest = json.loads((directory / "manifest-v3.json").read_text())
+    del manifest["arrays"]
+    (directory / "manifest-v3.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="unsupported browser dataset"):
+        ne.Store(directory)
+
+
+def test_store_refuses_to_read_an_array_it_lacks(tmp_path):
+    with pytest.raises(ValueError, match="no array A"):
+        ne.Store(fixture_store(tmp_path)).read("A", [0])
 
 
 def test_store_refuses_a_corrupt_chunk(tmp_path):
@@ -401,7 +440,7 @@ def test_store_refuses_a_corrupt_chunk(tmp_path):
     data = bytearray(shard.read_bytes())
     data[20] ^= 0xFF  # inside chunk 0's gzip member
     shard.write_bytes(data)
-    store = ne.open_store(fixture_store(tmp_path, source))
+    store = ne.Store(fixture_store(tmp_path, source))
     with pytest.raises(Exception, match=r"\w"):
         store.read("M", [0])
 
@@ -431,7 +470,7 @@ def test_store_refuses_a_corrupt_chunk(tmp_path):
 )
 def test_store_refuses_an_unsupported_manifest(tmp_path, over):
     with pytest.raises(ValueError, match="unsupported browser dataset"):
-        ne.open_store(fixture_store(tmp_path, **over))
+        ne.Store(fixture_store(tmp_path, **over))
 
 
 # as tests/browser-parity.test.js: with CI set, a missing store fails instead of skipping
@@ -447,7 +486,7 @@ def test_published_scenarios_match_ramascene(monkeypatch):
     monkeypatch.syspath_prepend(ROOT / "brightway-check")
     import scenario_check  # ty: ignore[import-not-found]
 
-    store = ne.open_store(STORE)
+    store = ne.Store(STORE)
     reference = json.loads((ROOT / "data/results.json").read_text())
     runs = scenario_check.scenarios(reference)
     assert len(runs) == 156
@@ -473,3 +512,8 @@ def test_published_scenarios_match_ramascene(monkeypatch):
                 }
             ],
         )
+
+
+def test_a_change_too_large_for_a_float_is_refused():
+    with pytest.raises(ValueError, match="change must be between -100 and 1000 percent"):
+        ne.plan(Tiny(A, VIA_ROWS).meta, [step(techChange=[10**400])])

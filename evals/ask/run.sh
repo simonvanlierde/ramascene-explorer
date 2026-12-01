@@ -6,7 +6,7 @@ if [[ -n ${HELDOUT:-} ]]; then HELDOUT=$(realpath "$HELDOUT") || exit 3; fi # be
 export HELDOUT
 cd "$(dirname "$0")" || exit 3
 export PATH=$HOME/.local/bin:$PATH # a systemd unit or timer starts without it
-hub=$HOME/.cache/huggingface/hub
+hub=${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub} # the snapshot hashes below pin each model's revision
 eval_all() { # returns the highest ask_eval.py exit (3 server error, 1 failed gate) for status.txt
 	local r e rc=0
 	for r in r1 r2 r3 heldout; do
@@ -29,6 +29,7 @@ run() { # snapshot-dir served-name engine-args
 	echo "$2 exit $?" >>out/status.txt
 }
 mkdir -p out
+: >out/status.txt # this run's lines only, so a watcher can tell when it ends
 run "$hub/models--Qwen--Qwen3.5-9B/snapshots/c202236235762e1c871ad0ccb60c8ee5ba337b9a" qwen3.5-9b \
 	"--max-model-len 8192 --language-model-only --max-num-seqs 8"
 run "$hub/models--cyankiwi--gemma-4-26B-A4B-it-AWQ-4bit/snapshots/5c5db8a7aeabb70b27923ef56536aa5343ecbb5b" gemma-4-26b-a4b \

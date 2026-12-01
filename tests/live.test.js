@@ -170,6 +170,11 @@ test("liveText joins one clause per lever with and, and counts past two", () => 
 	assert.match(liveText(both, catalog), /^Manufacture of motor vehicles and Final demand in Africa required/);
 	const all = { scenario: { model_details: [{ ...first, consumedBy: Array.from({ length: 15 }, (_, i) => i + 1) }] } };
 	assert.match(liveText(all, catalog), /^All industries in Africa required 20% less/);
+	// the Ask panel sends them in the order the model named them
+	const shuffled = {
+		scenario: { model_details: [{ ...first, consumedBy: [2, 1, ...Array.from({ length: 13 }, (_, i) => i + 3)] }] },
+	};
+	assert.match(liveText(shuffled, catalog), /^All industries in Africa required 20% less/);
 });
 
 test("a change that is not a finite number never leaves the page", () => {

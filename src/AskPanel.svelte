@@ -13,6 +13,8 @@ let { base, model = null, panel, meta } = $props();
 let question = $state("");
 let busy = $state(false);
 let error = $state("");
+// the error is a failed run's, which the page's own live region already announced
+let quiet = $state(false);
 // the last answer: {reply, levers (the names the model chose), outcome}
 let answer = $state.raw(null);
 // set while busy: Cancel aborts the model call through it
@@ -23,7 +25,10 @@ let ownRun = false;
 // holds; busy is tracked too, for an answer that lands while such a run computes. Ask's own runs
 // end (running false) before busy does, so they keep theirs.
 $effect(() => {
-	if (panel.isRunning() && !busy) answer = null;
+	if (panel.isRunning() && !busy) {
+		answer = null;
+		error = "";
+	}
 });
 
 // Errors about the model's answer say what to do next; the same messages serve the WebMCP tools.
@@ -42,10 +47,16 @@ async function submit(event) {
 	if (!q || busy) return;
 	busy = true;
 	error = "";
+	quiet = false;
 	answer = null;
 	stop = new AbortController();
 	try {
-		const catalog = await panel.catalogue();
+		// Cancel must not wait for a slow data load to end
+		const { signal } = stop;
+		const aborted = new Promise((_, reject) =>
+			signal.addEventListener("abort", () => reject(new DOMException("cancelled", "AbortError")), { once: true }),
+		);
+		const catalog = await Promise.race([panel.catalogue(), aborted]);
 		if (!catalog) throw new Error(msg.ask.noData);
 		const got = await ask({ base, model, system: systemPrompt(catalog), schema: askSchema(catalog), question: q, cancel: stop.signal });
 		const reply = typeof got.reply === "string" ? got.reply : "";
@@ -58,8 +69,10 @@ async function submit(event) {
 				ownRun = false;
 			});
 			if (cancelled) answer = { reply: "", levers: [], outcome: msg.cancelled };
-			else if (!ok) throw new Error(text);
-			else answer = { reply, levers: got.levers.map(leverText), outcome: text };
+			else if (!ok) {
+				quiet = true;
+				throw new Error(text);
+			} else answer = { reply, levers: got.levers.map(leverText), outcome: text, ran: true };
 		} else if (got.action === "none") {
 			answer = { reply, levers: [], outcome: msg.ask.nothing };
 		} else throw new Error(msg.ask.noAction);
@@ -105,8 +118,10 @@ function cancel() {
 					{#each answer.levers as l}<li>{l}</li>{/each}
 				</ul>
 			{/if}
-			{#if answer.outcome}<p class="hint" id="ask-outcome">{answer.outcome}</p>{/if}
+			{#if answer.outcome && !answer.ran}<p class="hint" id="ask-outcome">{answer.outcome}</p>{/if}
 		{/if}
 	</div>
-	<p class="hint bad" id="ask-error" role="alert">{error}</p>
+	<!-- a run's outcome: the page's own live region has already read it out -->
+	{#if !busy && answer?.ran}<p class="hint" id="ask-outcome">{answer.outcome}</p>{/if}
+	<p class="hint bad" id="ask-error" role={quiet ? null : "alert"}>{error}</p>
 </section>

@@ -1,10 +1,10 @@
 # Architecture
 
-Last reviewed: 2026-11-15
+Last reviewed: 2026-12-01
 
 The explorer has two halves. A Python script computes results once. A static
 page then reads those results in the browser. The published site needs no calculation server.
-Open it with `?api=` to connect an optional job API.
+Open it with `?api=` to connect an optional job API, or with `?ask=` to connect a model server.
 
 A worker computes custom scenarios from exported float32 matrices, in float64 arithmetic. It starts
 when a reader opens the custom-scenario form. [browser-engine.md](browser-engine.md) describes its data and checks.
@@ -19,6 +19,7 @@ flowchart TD
   r2["R2 data host (DATA_ORIGIN)<br/>embodied/&lt;sha256&gt;.parquet, browser-engine/store-&lt;hash&gt;/"]
   page["the page (Svelte, in the browser)<br/>and its Web Worker for custom scenarios"]
   api["job API (ramascene-jobs), optional"]
+  model["model server (OpenAI-compatible), optional"]
 
   engine -- "pipeline/precompute.py, by hand" --> results
   engine -- "pipeline/precompute.py" --> parquet
@@ -30,6 +31,7 @@ flowchart TD
   site -- "fetch" --> page
   r2 -- "HTTP range requests" --> page
   page -- "only with ?api=, from Set up" --> api
+  page -- "only with ?ask=, the question and catalogue names" --> model
 ```
 
 The page and the small files come from the static host; the two large files come from the
@@ -51,6 +53,8 @@ modules in `src/lib/`, so `node --test` can test it:
 | `src/lib/flows.js` | sums, scales, units, the table and CSV, the URL parameters |
 | `src/lib/map.js` | which map country belongs to which region |
 | `src/lib/live.js` | the optional job API: origin check, request body, result reshaping |
+| `src/lib/ask.js` | the Ask panel's contract: prompt, schema, catalogue-name checks, the model-server call |
+| `src/lib/webmcp.js` | the WebMCP tools, which reuse `ask.js`'s checks and the browser worker |
 | `src/lib/browser-engine/browser-engine.js` | the scenario planner and budgets, float64 Woodbury updates (a low-rank correction of the baseline inverse) |
 | `engine/` | the Rust kernel, built to WebAssembly: the small linear solve and the flow sums |
 | `src/lib/browser-engine/browser-data.js` | reading the Zarr store: shard indexes, coalesced range requests, row cache |
@@ -59,8 +63,10 @@ modules in `src/lib/`, so `node --test` can test it:
 | `src/lib/browser-engine/browser-results.js` | browser provenance and result shape |
 
 `browser-client.js` sends requests to `browser-worker.js` (both in `src/lib/browser-engine/`), which loads the data
-and computes off the main thread. The existing custom-scenario form uses either
-that worker or the job API. Both hand the same flow layout to the map.
+and computes off the main thread. The custom-scenario form uses either
+that worker or the job API; the Ask panel and the WebMCP tools use the worker. All hand the same
+flow layout to the map. `pipeline/numpy_engine.py` runs the same scenarios from Python, and
+`pipeline/ask.py` mirrors `ask.js`'s checks there.
 
 ## Load published results
 
@@ -76,11 +82,11 @@ Data colours and the scales that use them are in `src/lib/flows.js`.
 ## First-load size
 
 A cold first load of the live page, up to the default What if… run, transfers
-about 1.10 MB (1,100,025 bytes, headers included) and unpacks to 1.81 MB. Data is
+about 1.12 MB (1,115,376 bytes, headers included) and unpacks to 1.85 MB. Data is
 0.90 MB of that: `results.json` (64 KB compressed) and the map geometry (28 KB) from the
 static host, and three range requests into `embodied.parquet` on the data host (the
 footer, 132 KB; the baseline, 343 KB; the default run, 330 KB). The rest is the script
-(102 KB), fonts (91 KB), CSS (9 KB) and HTML (2 KB). Measured on 2026-11-15, median of
+(117 KB), fonts (91 KB), CSS (9 KB) and HTML (2 KB). Measured on 2026-12-01, median of
 three loads with the cache off:
 
 ```sh

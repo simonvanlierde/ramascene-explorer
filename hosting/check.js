@@ -37,6 +37,10 @@ assert.ok(script, "the page names no built script");
 const built = await get(url(script));
 assert.match(built.headers.get("Cache-Control") ?? "", /\bimmutable\b/, script);
 assert.equal(built.headers.get("Content-Security-Policy"), csp, script);
+assert.equal(home.headers.get("Referrer-Policy"), "no-referrer");
+// the page's own data is public: any origin may read it (docs/interface.md#data-endpoints)
+const dataCors = await get(url("data/results.json"), { method: "HEAD", headers: { Origin: "https://example.org" } });
+assert.equal(dataCors.headers.get("Access-Control-Allow-Origin"), "*", "data/results.json");
 // a workers.dev link without the prefix lands on the page; production's root is not this Worker's
 if (new URL(base).hostname.endsWith(".workers.dev")) {
 	const root = await get(new URL("/", base), { redirect: "manual" });

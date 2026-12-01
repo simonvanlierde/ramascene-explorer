@@ -49,6 +49,14 @@ employed to meet the demand, not full-time equivalents or new jobs.
 [What each scenario changes](docs/scenarios.md) gives the exact definitions, and
 the [reading guide](docs/page.md) explains the map.
 
+## Ask, agents and Python
+
+With `?ask=` and a model server you run, an Ask panel turns a plain question into a view or a
+scenario; in a browser with WebMCP, an agent can do the same through three tools. The model only
+picks names from the catalogue, and the page's engine computes every number
+([Ask](docs/interface.md#ask), [WebMCP](docs/interface.md#webmcp)). The same scenarios run from
+Python with NumPy ([browser-engine.md](docs/browser-engine.md#use-the-engine-from-python)).
+
 ## Documentation
 
 The [documentation index](docs/README.md) lists every document by reader: people

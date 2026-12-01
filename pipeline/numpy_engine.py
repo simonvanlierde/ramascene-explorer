@@ -1,6 +1,6 @@
 """The browser scenario engine in numpy and scipy: the same maths as src/lib/browser-engine/, no Rust.
 
-    store = open_store("data/browser-engine")
+    store = Store("data/browser-engine")
     flows = scenario_flows(store, [{"product": [180], "originReg": [1], "consumedBy": [198],
                                     "consumedReg": [2], "techChange": [-20]}])
 
@@ -8,6 +8,8 @@
 float32 browser store (docs/browser-engine.md). The steps use the page's catalogue ids. The maths and its
 notation follow `scenario_flows` in browser-engine.js and `correction` in engine/src/lib.rs.
 The page's download, memory and work budgets are not enforced: they size a phone, not a Python process.
+A broad selection is not refused: dA (changed rows x columns) and the solve are dense float64, so a
+selection of thousands of rows and columns can take gigabytes.
 """
 
 import json
@@ -25,6 +27,9 @@ import zarr
 STORED_EPSILON = 2.0**-23
 # H rows read and folded into the flows at once.
 H_BATCH = 256
+# the engine's limits, as LIMITS in browser-engine.js: changes per scenario and percent per change
+MAX_STEPS = 10
+CHANGE_RANGE = (-100, 1000)
 
 
 class Store:
@@ -46,6 +51,9 @@ class Store:
             or residual > 1e-9  # noqa: PLR2004
             or not isinstance(baseline, list)
             or len(baseline) != len(m.get("indicators", [])) * 49 * len(m.get("sections", [])) * 49
+            or not isinstance(m.get("store"), str)
+            or not isinstance(m.get("arrays"), dict)
+            or not all(isinstance(v, dict) for v in m["arrays"].values())
         ):
             raise ValueError("unsupported browser dataset")
         self.baseline = np.asarray(baseline, dtype=float)
@@ -86,6 +94,8 @@ class Store:
         # zarr refuses an index past the end but counts a negative one from it
         if (rows < 0).any() or (not isinstance(columns, slice) and (columns < 0).any()):
             raise ValueError("invalid matrix index")
+        if name not in self.arrays:
+            raise ValueError(f"unsupported browser dataset: no array {name}")
         out = self.arrays[name].get_orthogonal_selection((rows, columns))
         # zarr checks each chunk's CRC-32 and size; the engine also refuses NaN and infinity
         if not np.isfinite(out).all():
@@ -93,8 +103,12 @@ class Store:
         return np.asarray(out, dtype=float)
 
 
-def open_store(directory):
-    return Store(directory)
+def finite(n):
+    """Whether n is a finite number; an int too large for a float is not (JSON.parse reads it as Infinity)."""
+    try:
+        return bool(np.isfinite(float(n)))
+    except OverflowError:
+        return False
 
 
 def _is_int(v):
@@ -127,10 +141,10 @@ def _selection(meta, step):
         or len(change) != 1
         or not isinstance(change[0], Real)
         or isinstance(change[0], bool)
-        or not np.isfinite(change[0])
-        or not -100 <= change[0] <= 1000  # noqa: PLR2004
+        or not finite(change[0])
+        or not CHANGE_RANGE[0] <= change[0] <= CHANGE_RANGE[1]
     ):
-        raise ValueError("change must be between -100 and 1000 percent")
+        raise ValueError(f"change must be between {CHANGE_RANGE[0]} and {CHANGE_RANGE[1]} percent")
     consumed_by = step.get("consumedBy")
     if not isinstance(consumed_by, list) or not consumed_by:
         raise ValueError("select a consumer")
@@ -153,8 +167,8 @@ def _selection(meta, step):
 
 def plan(meta, steps):
     """The edits and the sorted matrix rows, columns and final-demand rows they touch."""
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 10:  # noqa: PLR2004
-        raise ValueError("a scenario needs 1 to 10 interventions")
+    if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
+        raise ValueError(f"a scenario needs 1 to {MAX_STEPS} interventions")
     edits = [e for e in (_selection(meta, s) for s in steps) if e["factor"] != 1]
     technical = [e for e in edits if not e["final"]]
     rows = sorted({r for e in technical for r in e["rows"]})

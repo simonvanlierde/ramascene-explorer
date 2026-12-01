@@ -29,7 +29,8 @@ For people changing the code.
 - [Contributing](../CONTRIBUTING.md): how to report an issue, set up, run the checks and sign off.
 - [Run, build and test](develop.md): the local commands and the data files.
 - [Architecture](architecture.md): how the page is put together.
-- [URL and API reference](interface.md): the URL parameters, number display and the job API.
+- [URL and API reference](interface.md): the URL parameters, data endpoints, number display, the Ask panel, WebMCP tools and the job API.
+- [Ask eval](../evals/ask/README.md): how well a model turns questions into views and scenarios.
 - [CI and releases](publishing.md): the workflows, publishing and how to check a release file.
 - [Security](security.md): what the page and the job API accept.
 - [Governance](../GOVERNANCE.md), [code of conduct](../CODE_OF_CONDUCT.md) and [roadmap](roadmap.md).
