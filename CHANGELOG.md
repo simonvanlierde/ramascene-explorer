@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `release.yml` makes the release from `.github/release-notes.md` instead of a draft saved by
+  hand, and refuses a tag whose release is already published before it builds. v0.9.0 was
+  published by hand while the workflow was building, so it has no attached files.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added
