@@ -133,8 +133,9 @@ What the 2026-11-26 run below can and cannot say:
 
 ## Results
 
-2026-11-26, vLLM 0.34.0 on a 24 GB RTX 4090, temperature 0, scored by leaves, first of three
-runs. A Wilson 95% interval follows each paraphrase and `none` score.
+The open-model rows are from 2026-11-26, the first of three runs with vLLM 0.34.0 on a 24 GB
+RTX 4090 at temperature 0. Scores use EXIOBASE leaves. A Wilson 95% interval follows each
+paraphrase and `none` score.
 
 | Model | label (153) | paraphrase (60) | view (24) | none (30) | held-out para. (30) | median s |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -142,6 +143,11 @@ runs. A Wilson 95% interval follows each paraphrase and `none` score.
 | Gemma-4-26B-A4B, AWQ 4-bit | 151 | 50 (0.72-0.91) | 24 | 21 (0.52-0.83) | 28 | 0.5 |
 | Qwen3.5-9B, bf16 | 143 | 42 (0.57-0.80) | 23 | 20 (0.49-0.81) | 22 | 1.3 |
 | Qwen3.5-0.8B + LoRA, bf16 | 131 | 53 (0.78-0.94) | 13 | 14 (0.30-0.64) | 24 | 0.2 |
+| Sonnet 5.5 (hosted) | 152 | 60 (0.94-1.00) | 24 | 26 (0.70-0.95) | Not run | 1.3 |
+
+The hosted row is one API run on 2026-11-30, with no held-out run. Its median is across all
+267 questions and includes the API request time. These scores describe that run. They do
+not establish a ranking against the open models.
 
 No server errors. Qwen3.5-9B and the LoRA fail the label gate (143 and 131 < 148). The 9B's 146
 on vLLM 0.33.0 a week earlier was scored by name, not by leaves, so the two do not compare.
