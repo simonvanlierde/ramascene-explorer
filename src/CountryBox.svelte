@@ -55,6 +55,10 @@ function choose(i) {
 	ui.who = i;
 	reset();
 }
+async function selectRestoredText() {
+	await tick();
+	if (!open && input === document.activeElement) input.select();
+}
 function keys(e) {
 	if (e.isComposing) return;
 	if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -67,13 +71,13 @@ function keys(e) {
 		e.preventDefault();
 		if (options[active] != null) {
 			choose(options[active]);
-			input.select();
+			void selectRestoredText();
 		}
 	} else if (e.key === "Escape" && open) {
 		e.preventDefault();
 		e.stopPropagation();
 		reset();
-		input.select();
+		void selectRestoredText();
 	}
 }
 </script>

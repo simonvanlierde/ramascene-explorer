@@ -30,8 +30,8 @@ let gridPick = $state(pickerState(data, data.scenarios.find((s) => s.id === ui.r
 // also on the grid cell the list features
 let gridRun = $state(null);
 const onGrid = $derived(!!data.scenarios.find((s) => s.id === ui.run)?.grid && (gridRun === ui.run || !NAMED.includes(ui.run)));
-// the checked card; null for a run outside the list (an original intervention, opened by link)
-const current = $derived(onGrid ? "grid" : NAMED.includes(ui.run) ? ui.run : null);
+// A live result is not a preset, even though its URL keeps the last published run.
+const current = $derived(live ? null : onGrid ? "grid" : NAMED.includes(ui.run) ? ui.run : null);
 const gridTarget = $derived(lookupGrid(data, gridPick));
 const gridMissing = $derived(onGrid && !meta.runs.includes(gridTarget.id));
 
@@ -177,7 +177,7 @@ function chooseRun(v) {
 			{#if live}
 				<button type="button" class="chipb back" onclick={backToPublished}>{msg.side.back}</button>
 			{/if}
-			{#if onGrid && grid && showRuns}
+			{#if current === "grid" && grid && showRuns}
 				<div class="gridpick">
 					<label for="g-product">{msg.side.product}</label>
 					<select id="g-product" value={gridPick.scenario} onchange={(e) => pickGrid("scenario", e.currentTarget.value)}>
