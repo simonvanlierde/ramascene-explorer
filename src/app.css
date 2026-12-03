@@ -548,7 +548,8 @@ button.pill:hover {
 .cb .mag {
   position: absolute;
   left: 10px;
-  top: 10px;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--mut);
   pointer-events: none;
 }
@@ -556,7 +557,7 @@ button.pill:hover {
   position: absolute;
   left: 0;
   right: 0;
-  top: 38px;
+  top: calc(100% + 4px);
   max-height: 240px;
   overflow: auto;
   margin: 0;
@@ -2404,7 +2405,8 @@ details.more summary {
   }
   /* iOS zooms the page when a field under 16 px takes focus */
   #live input,
-  #ask input {
+  #ask input,
+  .cb input {
     font-size: 16px;
   }
   .rail {

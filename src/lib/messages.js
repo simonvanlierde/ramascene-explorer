@@ -39,6 +39,8 @@ const en = {
 		WM: "Rest of Middle East",
 		WE: "Rest of Europe",
 	},
+	// Search-only aliases for the same places, not new regions or URL codes.
+	placeAliases: { CZ: ["Czechia"], GB: ["UK"], TR: ["Türkiye"], US: ["USA", "United States of America"] },
 	// The two that are too long for the Sankey's partner column on a phone.
 	placeShort: { WA: "Rest of Asia–Pac.", WM: "Rest of Mid. East" },
 	// a region's name after "in" or "from"
@@ -481,7 +483,7 @@ const en = {
 		share: (share) => ` ${share} of the selection`,
 		off: ", off",
 	},
-	countryBox: { list: "Countries and regions", none: "No region matches" },
+	countryBox: { list: "Countries and regions", none: "No region matches. Try a country name or code, such as DE." },
 	picker: {
 		search: (label) => `Search ${label.toLowerCase()}`,
 		placeholder: "Type to narrow the list",

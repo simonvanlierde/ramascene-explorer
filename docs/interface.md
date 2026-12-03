@@ -29,6 +29,18 @@ The Parquet file for `data` has the same name ending in `-embodied.parquet`
 (`embodied.parquet` for `results.json`). `?data=tests/fixture.json` opens the
 synthetic fixture.
 
+## Country and scenario pickers
+
+Type a country or region name, its displayed code, or a common alias such as
+UK, USA, Czechia or Türkiye. An exact code comes first: CH selects Switzerland,
+even though China and Czech Republic also contain those letters. Search aliases
+leave the displayed name and the link code unchanged. Use the arrow keys to
+move through matches, Enter to choose one and Escape to keep the current region.
+
+In What if…, **Change** opens the featured scenarios and puts keyboard focus on
+the selected scenario, or the first option when the current run is not listed.
+Escape folds the list and returns focus to **Change**.
+
 ## Data endpoints
 
 Paths are relative to the site URL. All data is CC BY 4.0 (see the README's Licence section), and every

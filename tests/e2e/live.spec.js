@@ -129,10 +129,11 @@ test("a live job's flows light the map, labelled live", async ({ page }) => {
 	await page.route(`${API}/jobs`, (route) => route.fulfill({ json: { id: done.id, status: "queued" } }));
 	await page.route(`${API}/jobs/${done.id}`, (route) => route.fulfill({ json: done }));
 
-	await page.goto(`?data=tests/fixture.json&api=${API}`);
+	await page.goto(`?data=tests/fixture.json&api=${API}&mode=flows&scenario=steel-africa-20`);
 	await expect(page.locator(".bands path").first()).toBeVisible();
 	await expect(page.locator('.bands path:not([data-region="US"])')).not.toHaveCount(0);
 	await openLive(page);
+	await expect(page).toHaveURL(/scenario=steel-africa-20/);
 	await expect(page.locator("#live-state")).toHaveText(`Connected to ${API}.`);
 	await page.locator("#live-run").click();
 
@@ -142,6 +143,18 @@ test("a live job's flows light the map, labelled live", async ({ page }) => {
 	await expect(page.locator("#headline")).toContainText(
 		"if Manufacture of motor vehicles in Africa required 20% less motor vehicles from Europe per unit of output:",
 	);
+	const dock = page.locator(".dock .filters");
+	if (await dock.isVisible()) await dock.click();
+	const change = page.getByRole("button", { name: "Change the scenario" });
+	await change.focus();
+	await page.keyboard.press("Enter");
+	const scenarios = page.getByRole("radiogroup", { name: "Scenario" });
+	await expect(scenarios.getByRole("radio").first()).toBeFocused();
+	await expect(scenarios.getByRole("radio", { checked: true })).toHaveCount(0);
+	await expect(page.locator(".gridpick")).toHaveCount(0);
+	await page.keyboard.press("Escape");
+	await expect(change).toBeFocused();
+	if (await dock.isVisible()) await page.keyboard.press("Escape");
 	await page.locator(".sel-chip button").first().click();
 	await page.locator("#tab-method").click();
 	await expect(page.locator("#tp-method")).toContainText(`${API} · job ${done.id}`);

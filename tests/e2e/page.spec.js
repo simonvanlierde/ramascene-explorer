@@ -277,6 +277,70 @@ test("a click on a country selects it on the flat map, the zoomed map and the gl
 	}
 });
 
+test("the country picker puts exact codes and aliases ahead of name fragments", async ({ page, hasTouch }) => {
+	await page.goto(FIXTURE);
+	await ready(page);
+	await openSelection(page);
+	const box = page.getByRole("combobox", { name: "Country" });
+	const options = page.getByRole("listbox", { name: "Countries and regions" }).getByRole("option");
+
+	await box.fill("ch");
+	await expect(options.first()).toHaveText("SwitzerlandCH");
+	await box.press("Enter");
+	await expect(page).toHaveURL(/region=CH/);
+
+	await box.fill("U.K.");
+	await expect(options.first()).toHaveText("United KingdomGB");
+	if (hasTouch) await options.first().tap();
+	else await options.first().click();
+	await expect(page).toHaveURL(/region=GB/);
+
+	await box.fill("Atlantis");
+	await expect(options.first()).toContainText("Try a country name or code");
+	await box.press("Escape");
+	await expect(box).toHaveValue("United Kingdom");
+	await expect(box).toHaveAttribute("aria-expanded", "false");
+	await expect(box).toBeFocused();
+	await box.click();
+	await expect(box).toHaveAttribute("aria-expanded", "true");
+	await expectNoAxeViolations(page);
+});
+
+for (const { key, query, restored } of [
+	{ key: "Enter", query: "ch", restored: "Switzerland" },
+	{ key: "Escape", query: "Atlantis", restored: "Germany" },
+]) {
+	test(`typing after ${key} replaces the restored country name`, async ({ page }) => {
+		await page.goto(FIXTURE);
+		await ready(page);
+		await openSelection(page);
+		const box = page.getByRole("combobox", { name: "Country" });
+		await box.fill(query);
+		await box.press(key);
+		await expect(box).toBeFocused();
+		await expect(box).toHaveValue(restored);
+		await page.keyboard.type("FR");
+		await expect(box).toHaveValue("FR");
+		await box.press("Enter");
+		await expect(page).toHaveURL(/region=FR/);
+	});
+}
+
+test("changing scenarios focuses the current radio and Escape returns to Change", async ({ page }) => {
+	await page.goto(`${FIXTURE}&mode=whatif&scenario=construction-demand-europe`);
+	await ready(page);
+	await openSelection(page);
+	const change = page.getByRole("button", { name: "Change the scenario" });
+	await change.focus();
+	await change.press("Enter");
+	const selected = page.getByRole("radio", { name: CONSTRUCTION });
+	await expect(selected).toBeFocused();
+	await selected.press("Escape");
+	await expect(change).toBeFocused();
+	await expect(page.locator("#run-list")).toHaveCount(0);
+	await expect(page).toHaveURL(/scenario=construction-demand-europe/);
+});
+
 test("a click on the already-selected country opens the Sankey panel", async ({ page }) => {
 	await page.goto(`${FIXTURE}&region=ES`);
 	await ready(page);
