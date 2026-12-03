@@ -1,8 +1,10 @@
 <script>
 // The country combobox (WAI-ARIA combobox with a listbox popup): type to
 // filter by name or code, arrows to move, Enter to choose, Escape to close.
+import { tick } from "svelte";
+import { countrySearch } from "./lib/country-search.js";
 import { placeName, WORLD } from "./lib/flows.js";
-import { LOCALE, msg } from "./lib/messages.js";
+import { msg } from "./lib/messages.js";
 import { ui } from "./view.svelte.js";
 
 let { meta, labelledby } = $props();
@@ -10,7 +12,7 @@ const nm = (i) => placeName(meta, i);
 
 // meta never changes: the page mounts once per load
 // svelte-ignore state_referenced_locally
-const order = [WORLD, ...[...meta.countries.keys()].sort((a, b) => nm(a).localeCompare(nm(b), LOCALE))];
+const search = countrySearch(meta);
 // svelte-ignore state_referenced_locally
 let text = $state(nm(ui.who));
 let open = $state(false);
@@ -19,12 +21,9 @@ let input = $state();
 let list = $state();
 let focused = false;
 
-const options = $derived.by(() => {
-	const q = text.trim().toLowerCase();
-	const all = q === nm(ui.who).toLowerCase() ? order : null;
-	// World has no database name or code: its own name is all there is to match
-	return all ?? order.filter((i) => nm(i).toLowerCase().includes(q) || (i !== WORLD && (meta.countries[i].toLowerCase().includes(q) || meta.country_codes[i].toLowerCase() === q)));
-});
+let typing = $state(false);
+const options = $derived(search(typing ? text : ""));
+const empty = $derived(open && options.length === 0);
 
 // follow selections made elsewhere (map, sentence) while not typing
 $effect(() => {
@@ -32,32 +31,49 @@ $effect(() => {
 	if (!focused) text = name;
 });
 
+async function revealActive() {
+	await tick();
+	const option = list?.querySelector(`[data-i="${options[active]}"]`);
+	if (!open || !option) return;
+	const top = option.offsetTop;
+	const bottom = top + option.offsetHeight;
+	if (top < list.scrollTop) list.scrollTop = top;
+	else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+}
 function show() {
+	typing = false;
 	open = true;
-	active = Math.max(0, options.indexOf(ui.who));
+	active = Math.max(0, search("").indexOf(ui.who));
+	void revealActive();
+}
+function reset() {
+	typing = false;
+	text = nm(ui.who);
+	open = false;
 }
 function choose(i) {
 	ui.who = i;
-	text = nm(i);
-	open = false;
+	reset();
 }
 function keys(e) {
+	if (e.isComposing) return;
 	if (e.key === "ArrowDown" || e.key === "ArrowUp") {
 		e.preventDefault();
 		if (!open) return show();
 		const n = Math.max(1, options.length);
 		active = (active + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
-		list?.querySelector(`[data-i="${options[active]}"]`)?.scrollIntoView({ block: "nearest" });
-	} else if (e.key === "Enter") {
+		void revealActive();
+	} else if (e.key === "Enter" && open) {
 		e.preventDefault();
-		if (open && options[active] != null) {
+		if (options[active] != null) {
 			choose(options[active]);
 			input.select();
 		}
 	} else if (e.key === "Escape" && open) {
+		e.preventDefault();
 		e.stopPropagation();
-		open = false;
-		text = nm(ui.who);
+		reset();
+		input.select();
 	}
 }
 </script>
@@ -81,15 +97,19 @@ function keys(e) {
 			input.select();
 			show();
 		}}
+		onclick={() => {
+			if (!open) show();
+		}}
 		oninput={() => {
+			typing = true;
 			open = true;
 			active = 0;
+			void revealActive();
 		}}
 		onkeydown={keys}
 		onblur={() => {
 			focused = false;
-			open = false;
-			text = nm(ui.who);
+			reset();
 		}}
 	/>
 	<ul id="country-list" role="listbox" tabindex="-1" aria-label={msg.countryBox.list} bind:this={list} hidden={!open}>
@@ -100,8 +120,8 @@ function keys(e) {
 				role="option"
 				data-i={i}
 				aria-selected={j === active}
-				onmousedown={(e) => {
-					e.preventDefault();
+				onmousedown={(e) => e.preventDefault()}
+				onclick={() => {
 					choose(i);
 					input.blur();
 				}}
@@ -112,4 +132,5 @@ function keys(e) {
 			<li class="none" role="option" aria-selected="false" aria-disabled="true">{msg.countryBox.none}</li>
 		{/each}
 	</ul>
+	<p class="sr-only" role="status">{empty ? msg.countryBox.none : ""}</p>
 </div>

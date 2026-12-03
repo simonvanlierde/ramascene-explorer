@@ -1,4 +1,5 @@
 <script>
+import { tick } from "svelte";
 import { lookupGrid, pickerState } from "./lib/explorer.js";
 import { amountShort, capitalise, continentLabel, FEATURED, RUN_KIND, runText, wording, worldTotal } from "./lib/flows.js";
 import { msg } from "./lib/messages.js";
@@ -65,6 +66,12 @@ const runOptions = [...NAMED, "grid"];
 // it open for them, and their Done folds it.
 let showRuns = $state(false);
 let changeButton = $state();
+let runList = $state();
+async function openRuns() {
+	showRuns = true;
+	await tick();
+	runList?.querySelector('[tabindex="0"]')?.focus();
+}
 function pickRun(v) {
 	chooseRun(v);
 	if (v === "grid") return;
@@ -116,7 +123,16 @@ function chooseRun(v) {
 	id="side"
 	{inert}
 	aria-label={msg.side.label}
-	onkeydown={(e) => sheet && e.key === "Escape" && (e.stopPropagation(), onclose())}
+	onkeydown={(e) => {
+		if (e.key !== "Escape" || e.defaultPrevented) return;
+		if (showRuns && e.target.closest("#run-list, .gridpick")) {
+			e.stopPropagation();
+			foldRuns();
+		} else if (sheet) {
+			e.stopPropagation();
+			onclose();
+		}
+	}}
 >
 	<div class="sheet-head">
 		<h2>{msg.side.heading}</h2>
@@ -132,10 +148,10 @@ function chooseRun(v) {
 			{#if !showRuns}
 				<div class="run chosen">
 					<span><b>{chosenText}</b><small>{chosenSub}</small></span>
-					<button type="button" class="change" bind:this={changeButton} aria-expanded="false" aria-controls="run-list" aria-label={msg.side.changeLabel} onclick={() => (showRuns = true)}>{msg.side.change}</button>
+					<button type="button" class="change" bind:this={changeButton} aria-expanded="false" aria-controls="run-list" aria-label={msg.side.changeLabel} onclick={openRuns}>{msg.side.change}</button>
 				</div>
 			{:else}
-			<div class="runs" id="run-list" role="radiogroup" aria-labelledby="run-l">
+			<div class="runs" id="run-list" bind:this={runList} role="radiogroup" aria-labelledby="run-l">
 				{#each runOptions as v (v)}
 					{@const checked = v === current}
 					<button
