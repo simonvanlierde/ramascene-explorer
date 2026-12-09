@@ -11,13 +11,12 @@ runs:
     - shell: bash
       working-directory: engine
       run: rustup toolchain install
-    # Saved off pull requests only: a cache a pull request saves is readable by that
-    # pull request alone, and it pushes main's entries out of the 10 GB per-repo limit.
+    # Only the default branch can populate a cache that all pull requests can restore.
     - if: inputs.cache == 'true'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: engine
-        save-if: ${{ github.event_name != 'pull_request' }}
+        save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     # wasm-bindgen-cli must be the exact version of the wasm-bindgen crate in Cargo.lock.
     - id: bindgen
       shell: bash
