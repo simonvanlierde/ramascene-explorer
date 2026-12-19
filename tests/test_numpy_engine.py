@@ -275,7 +275,7 @@ def test_a_row_swap_counts_in_the_sign_of_det():
         ne.correction(np.array([[1.0, -2.0], [-1.0, -2.0]]), t, np.zeros((2, 1)))
 
 
-@pytest.mark.parametrize("epsilon", [np.nan, -1.0, 0.0, np.inf])
+@pytest.mark.parametrize("epsilon", [np.nan, -1.0, 0.0, np.inf, True])
 def test_epsilon_must_be_positive_and_finite(epsilon):
     with pytest.raises(ValueError, match="positive finite epsilon"):
         ne.correction(np.array([[0.092 * 9.8]]), np.array([[L1]]), np.array([[1.0]]), epsilon)
@@ -560,6 +560,8 @@ def test_published_scenarios_match_ramascene(monkeypatch):
     for s in runs:
         for (indicator, region), got in scenario_check.numpy_totals(store, s["model_details"], regions).items():
             want = reference["results"][s["id"]][str(indicator)][region]
+            # max() keeps worst when the difference is NaN, so a NaN total would pass unseen
+            assert np.isfinite(got), (s["id"], indicator, region)
             worst = max(worst, abs(got - want) / max(abs(want), 1e-12))
     print(f"worst relative difference: {worst:.2e}")
     # NOTE: the page's own test measures 5.5e-9 against the same results (float32 store); 1e-8 catches a regression

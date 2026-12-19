@@ -233,8 +233,6 @@ def correction(delta, t, x, epsilon=STORED_EPSILON):
     Refuses what the Rust `correction` refuses: a pivot float32 data cannot pin down, det(S) <= 0, and a
     changed output X0[K,:] + T W with a negative row total.
     """
-    if not (isinstance(epsilon, Real) and finite(epsilon) and epsilon > 0):
-        raise ValueError("the solve needs a positive finite epsilon")
     if (
         delta.ndim != 2  # noqa: PLR2004
         or 0 in delta.shape
@@ -244,6 +242,9 @@ def correction(delta, t, x, epsilon=STORED_EPSILON):
         or not x.shape[1]
     ):
         raise ValueError("invalid solve dimensions")
+    # after the shape check, in the order engine/src/lib.rs checks; bool is Real but no epsilon
+    if not (isinstance(epsilon, Real) and not isinstance(epsilon, bool) and finite(epsilon) and epsilon > 0):
+        raise ValueError("the solve needs a positive finite epsilon")
     r, k = delta.shape
     if not all(np.isfinite(m).all() for m in (delta, t, x)):
         raise ValueError("the solve needs finite numbers")

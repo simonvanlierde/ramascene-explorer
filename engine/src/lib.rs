@@ -541,6 +541,31 @@ mod tests {
         assert_eq!(singular.err(), Some(Error::Singular));
     }
 
+    // Partial pivoting turns this permutation matrix into I with two swaps (a 3-cycle), so the
+    // parity is even: det +1 is solved and the same matrix with one entry negated (det −1) is refused.
+    #[test]
+    fn solve_counts_the_parity_of_a_three_cycle() {
+        let rhs = [4.0, 5.0, 6.0];
+        let s = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let rhs_ref = MatRef::from_row_major_slice(&rhs, 3, 1);
+        let x = solve(
+            MatRef::from_row_major_slice(&s, 3, 3),
+            rhs_ref,
+            1.0,
+            f64::EPSILON,
+        )
+        .unwrap();
+        assert_eq!((x[(0, 0)], x[(1, 0)], x[(2, 0)]), (5.0, 6.0, 4.0));
+        let s = [0.0, 0.0, -1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let refused = solve(
+            MatRef::from_row_major_slice(&s, 3, 3),
+            rhs_ref,
+            1.0,
+            f64::EPSILON,
+        );
+        assert_eq!(refused.err(), Some(Error::Singular));
+    }
+
     // A pivot p after cancellation, with the terms before it near 2: refused below
     // epsilon · 2 · n / ACCURACY, so 1500ε (n = 1) and 3000ε (n = 2) fail and 2500ε, 5000ε pass.
     #[test]
