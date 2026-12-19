@@ -43,6 +43,23 @@ def numpy_totals(store, steps, regions):
     return {(i, r["name"]): cube[k, r["leaves"]].sum() for k, i in enumerate(meta["indicators"]) for r in regions}
 
 
+def worst_of(scenario_id, got, published):
+    """The largest relative difference of one scenario's totals to its published results, and where.
+
+    A NaN or infinite total is refused: it would compare false and leave the worst unchanged.
+    """
+    worst, where = 0.0, None
+    for (indicator, region), value in got.items():
+        want = published[str(indicator)][region]
+        error = abs(value - want) / max(abs(want), 1e-12)
+        at = f"{scenario_id}: {region}, indicator {indicator}"
+        if not np.isfinite(error):
+            raise ValueError(f"{at}: {value} against the published {want}")
+        if error > worst:
+            worst, where = error, at
+    return worst, where
+
+
 def pymrio_totals(meta, steps, regions, arrays):
     import pandas as pd  # noqa: PLC0415
     import pymrio  # noqa: PLC0415
@@ -90,11 +107,9 @@ def main():
             else pymrio_totals(meta, steps, regions, arrays)
         )
         seconds.append(time.perf_counter() - t)
-        for (indicator, region), value in got.items():
-            want = reference["results"][s["id"]][str(indicator)][region]
-            error = abs(value - want) / max(abs(want), 1e-12)
-            if error > worst:
-                worst, where = error, f"{s['id']}: {region}, indicator {indicator}"
+        error, at = worst_of(s["id"], got, reference["results"][s["id"]])
+        if error > worst:
+            worst, where = error, at
         print(f"{s['id']}: worst so far {worst:.2e} ({seconds[-1]:.1f} s)", file=sys.stderr, flush=True)
     out = {
         "route": args.route,

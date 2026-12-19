@@ -187,6 +187,7 @@ def test_cli_records_the_parquet_files_size_and_hash_in_results(tmp_path, monkey
     monkeypatch.setattr(precompute, "setup_django", lambda *a: None)
     monkeypatch.setattr(precompute, "real_engine", lambda *a: embodied_engine())
     monkeypatch.setattr(precompute, "INDICATORS", INDICATORS)
+    monkeypatch.setattr(precompute, "SECTORS", [2, 3])
     monkeypatch.setattr(precompute, "indicator_meta", lambda i: INDICATOR_META)
     monkeypatch.setattr(
         precompute,

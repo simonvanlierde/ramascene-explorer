@@ -123,8 +123,9 @@ time, peak RSS and check outcome.
 ## Compare two runs
 
 `uv run python pipeline/compare_data.py OLD_DATA_DIR NEW_DATA_DIR` compares two runs
-value by value (every number in the three files, except provenance, run
-timings and check residuals; relative 1e-12 by default).
+value by value (every number in the three JSON files and in `embodied.parquet`,
+cell by cell, except provenance, run timings and check residuals; relative 1e-12
+by default).
 
 Against an earlier, unpublished run, no value differed by more than relative 1e-9.
 

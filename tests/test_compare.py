@@ -2,9 +2,11 @@
 
 import json
 
+import numpy as np
 import pytest
 
 import compare_data
+import precompute
 
 
 def doc(scale=1.0, **extra):
@@ -54,13 +56,46 @@ def test_flows_lists_are_compared_item_by_item():
     assert report["mismatches"] == ["results/s: length 2 != 1"]
 
 
+def write_embodied(path, change=None, drop=None):
+    """Two runs of 2 indicators x 2 producers x 2 sections x 2 consumers, as precompute writes them."""
+    flows = {run: np.arange(1.0, 17.0).reshape(2, 2, 2, 2) * (k + 1) for k, run in enumerate(["baseline", "s1"])}
+    if change:
+        flows["s1"][change] *= 1 + 1e-6
+    if drop:
+        flows["s1"][drop] = 0
+    precompute.write_embodied(path, flows, [5, 3], {"runs": list(flows), "sections": ["A", "B"]})
+    return path
+
+
+def test_embodied_cells_are_compared_one_by_one(tmp_path):
+    old = write_embodied(tmp_path / "old.parquet")
+    same = compare_data.compare_embodied(old, write_embodied(tmp_path / "same.parquet"))
+    assert same == {"values": 32, "max_relative_difference": 0.0, "where": None, "mismatches": []}
+    report = compare_data.compare_embodied(old, write_embodied(tmp_path / "new.parquet", change=(1, 0, 1, 1)))
+    assert report["where"] == "s1: indicator 3, producer 0, section 1, consumer 1"
+    assert report["max_relative_difference"] == pytest.approx(1e-6, rel=0.1)  # float32
+    [mismatch] = report["mismatches"]
+    assert mismatch.startswith(
+        "s1: 1 cells beyond the tolerance, worst s1: indicator 3, producer 0, section 1, consumer 1: 24.0 != 24.0000"
+    )
+    assert compare_data.compare_embodied(old, tmp_path / "new.parquet", rtol=1e-5)["mismatches"] == []
+
+
+def test_an_embodied_cell_in_one_file_only_is_a_mismatch(tmp_path):
+    old = write_embodied(tmp_path / "old.parquet")
+    report = compare_data.compare_embodied(old, write_embodied(tmp_path / "new.parquet", drop=(0, 1, 1, 0)))
+    assert report["mismatches"] == ["s1: 1 cells in one file only"]
+
+
 def test_cli_fails_beyond_the_tolerance(tmp_path, capsys):
     old, new = tmp_path / "old", tmp_path / "new"
     for d, scale in ((old, 1.0), (new, 1 + 1e-9)):
         d.mkdir()
         for name in compare_data.FILES:
-            (d / name).write_text(json.dumps(doc(scale)))
+            (d / name).write_text(json.dumps(doc(scale)), encoding="utf-8")
+        write_embodied(d / compare_data.EMBODIED)
     assert compare_data.main([str(old), str(new)]) == 1
     assert compare_data.main([str(old), str(new), "--rtol", "1e-8"]) == 0
     out = capsys.readouterr().out
     assert "results.json: 4 values" in out and "flows.json" in out
+    assert "embodied.parquet: 32 values" in out

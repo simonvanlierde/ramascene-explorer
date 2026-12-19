@@ -1348,12 +1348,20 @@ def by_country(indicator, Y, B, L):
     return run_route(selection, Y, B, L)
 
 
-def by_sector_country(indicator, Y, B, L):
-    """Route three once per level-2 product aggregate: {sector: {leaf region: value}}."""
+def sector_names():
+    """The engine's names of SECTORS, in order."""
     from ramascene import querymanagement as qm
 
+    names = qm.get_names_product(SECTORS)
+    if len(names) != len(SECTORS):
+        raise ValueError(f"the engine names {len(names)} of the {len(SECTORS)} sectors {SECTORS}")
+    return names
+
+
+def by_sector_country(indicator, Y, B, L):
+    """Route three once per level-2 product aggregate: {sector: {leaf region: value}}."""
     out = {}
-    for sector, name in zip(SECTORS, qm.get_names_product(SECTORS), strict=False):
+    for sector, name in zip(SECTORS, sector_names(), strict=True):
         selection = {
             "dimType": "Hotspot",
             "vizType": "Geographic",
@@ -1409,7 +1417,7 @@ def indicator_meta(indicators):
 
     names = qm.get_names_indicator(indicators)
     units = qm.get_indicator_units(indicators)
-    return [{"id": i, "name": n, "unit": units[n]} for i, n in zip(indicators, names, strict=False)]
+    return [{"id": i, "name": n, "unit": units[n]} for i, n in zip(indicators, names, strict=True)]
 
 
 SCENARIO_SETS = {"all": lambda: ALL_SCENARIOS, "named": lambda: SCENARIOS, "grid": grid_scenarios}
@@ -1472,15 +1480,9 @@ def main(argv=None):
         if args.out_regions:
             sidecars[args.out_regions] = assemble_regions(computed, indicators, country_meta(), provenance, peak)
         if args.out_flows:
-            from ramascene import querymanagement as qm
-
-            names = qm.get_names_product(SECTORS)
-            sidecars[args.out_flows] = assemble_flows(computed, indicators, names, provenance, peak)
+            sidecars[args.out_flows] = assemble_flows(computed, indicators, sector_names(), provenance, peak)
         if args.out_embodied:
-            from ramascene import querymanagement as qm
-
-            names = qm.get_names_product(SECTORS)
-            embodied_meta = assemble_embodied(computed, indicators, country_meta(), names, provenance, peak)
+            embodied_meta = assemble_embodied(computed, indicators, country_meta(), sector_names(), provenance, peak)
     # the Parquet file first: results.json records its size and hash
     if args.out_embodied:
         args.out_embodied.parent.mkdir(parents=True, exist_ok=True)

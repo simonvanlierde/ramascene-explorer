@@ -549,3 +549,23 @@ def test_cli_refuses_to_write_when_the_engine_checkout_moves_during_the_run(tmp_
     assert exit_info.value.code != 0
     assert "engine checkout changed" in capsys.readouterr().err
     assert not out.exists()
+
+
+@pytest.mark.parametrize("call", ["sector_names", "by_sector_country", "indicator_meta"])
+def test_a_name_list_one_short_is_refused(monkeypatch, call):
+    # the engine's lookups return a list per id asked for; a short one would label every later id with the next name
+    qm = types.SimpleNamespace(
+        get_names_product=lambda ids: [f"P{i}" for i in ids][:-1],
+        get_names_indicator=lambda ids: [f"I{i}" for i in ids][:-1],
+        get_indicator_units=lambda ids: {f"I{i}": "kg" for i in ids},
+    )
+    monkeypatch.setitem(sys.modules, "ramascene", types.SimpleNamespace(querymanagement=qm))
+    monkeypatch.setitem(sys.modules, "ramascene.querymanagement", qm)
+    monkeypatch.setattr(precompute, "run_route", lambda *a: {})
+    calls = {
+        "sector_names": precompute.sector_names,
+        "by_sector_country": lambda: precompute.by_sector_country(5, None, None, None),
+        "indicator_meta": lambda: precompute.indicator_meta([5, 3, 7]),
+    }
+    with pytest.raises(ValueError, match=r"engine names 14 of the 15 sectors|zip\(\) argument 2 is shorter"):
+        calls[call]()
