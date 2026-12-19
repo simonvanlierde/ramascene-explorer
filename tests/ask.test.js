@@ -156,6 +156,17 @@ test("ask posts one chat request with the schema, and reads the model name from 
 	assert.equal(calls.length, 1);
 });
 
+test("a model server that lists no model gets the ?askmodel= hint", async () => {
+	for (const listed of [null, {}, { data: null }, { data: [] }, { data: [{}] }]) {
+		const fetchFn = async () => Response.json(listed);
+		await assert.rejects(
+			ask({ base: "http://localhost:1/v1", system: "S", schema: {}, question: "Q?", fetchFn }),
+			/lists no model\. Name one with \?askmodel=/,
+			JSON.stringify(listed),
+		);
+	}
+});
+
 test("ask turns failures into readable errors", async () => {
 	const base = "http://localhost:1/v1";
 	const args = { base, model: "m", system: "S", schema: {}, question: "Q?" };

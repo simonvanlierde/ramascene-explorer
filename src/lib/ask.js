@@ -3,13 +3,12 @@
 // evals/ask/ask_eval.py (same schema shape and prompt), so that eval scores what the page sends.
 
 import { placeName, WORLD } from "./flows.js";
-import { CHANGE_RANGE, minus } from "./live.js";
+import { CHANGE_RANGE, MAX_LEVERS, minus } from "./live.js";
 
 export const ALL = "All industries";
 // the section consumers (ids 1 to 15) that "All industries" stands for
 const ALL_IDS = Array.from({ length: 15 }, (_, i) => i + 1);
 export const INDICATORS = { ghg: 5, jobs: 3, metal_ores: 7 };
-export const MAX_LEVERS = 10;
 const TIMEOUT_MS = 60_000;
 // A name the model chose, cut short: the panel shows the error, and a server that ignores the
 // schema must not fill it with text that reads like the page's own.
@@ -246,7 +245,7 @@ export async function ask({ base, model, system, schema, question, cancel }) {
 		const why = (await r.text().catch(() => "")).trim().slice(0, 200);
 		throw new Error(`the model server answered ${r.status}${why ? `: ${why}` : ""}. Check the server, then ask again.`);
 	};
-	const name = model ?? (await post("/models", {})).data?.[0]?.id;
+	const name = model ?? (await post("/models", {}))?.data?.[0]?.id;
 	if (!name) throw new Error("the model server lists no model. Name one with ?askmodel=.");
 	const body = {
 		model: name,

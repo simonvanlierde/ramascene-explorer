@@ -8,6 +8,7 @@ import {
 	catalogTree,
 	rootNamed,
 	LIVE_STATUS,
+	MAX_LEVERS,
 	liveProvenance,
 	formChange,
 	liveClauses,
@@ -50,8 +51,6 @@ async function fetchJson(url, { signal, ...init } = {}) {
 	return body;
 }
 
-// The planner's cap on interventions (plan() throws above it)
-const MAX_LEVERS = 10;
 // The explorer's steel-into-vehicles scenario, preselected so one click reproduces it.
 // Each lever is one intervention; change is as typed, so the too-broad check plans what Run would send.
 let nextKey = 0;

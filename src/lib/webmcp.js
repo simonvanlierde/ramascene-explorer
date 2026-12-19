@@ -3,8 +3,8 @@
 // can change the view or run a what-if on the map the reader is looking at. docs/interface.md#webmcp.
 
 import { tick } from "svelte";
-import { applyView, findNames, INDICATORS, LEVER_FIELDS, leverText, MAX_LEVERS, toModelDetails } from "./ask.js";
-import { CHANGE_RANGE } from "./live.js";
+import { applyView, findNames, INDICATORS, LEVER_FIELDS, leverText, toModelDetails } from "./ask.js";
+import { CHANGE_RANGE, MAX_LEVERS } from "./live.js";
 
 const KINDS = { products: "products", regions: "regions", industries: "consumers" };
 const FOUND = 25;

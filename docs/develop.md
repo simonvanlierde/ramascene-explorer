@@ -105,6 +105,7 @@ pnpm mutation                          # mutation score with Stryker (about 4 mi
 pnpm mutation:diff                     # Stryker on the lines changed since the merge base with origin/main, and its survivors
 ```
 
+`just e2e` serves the page on port 4180; `E2E_PORT=4191 just e2e` picks another, so two checkouts can run it at once.
 `just page` and the browser parity tests read the store: fetch it with `just data store`.
 `BROWSER_ENGINE_DATA=data/browser-engine uv run pytest tests/test_numpy_engine.py` runs the numpy engine's parity test on its own.
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LEVER_FIELDS, MAX_LEVERS } from "../src/lib/ask.js";
-import { CHANGE_RANGE } from "../src/lib/live.js";
+import { LEVER_FIELDS } from "../src/lib/ask.js";
+import { CHANGE_RANGE, MAX_LEVERS } from "../src/lib/live.js";
 import { registerTools } from "../src/lib/webmcp.js";
 
 // the tools as an agent's browser receives them; one refusal thrown synchronously, as an older

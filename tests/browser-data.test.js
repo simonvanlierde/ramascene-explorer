@@ -114,9 +114,12 @@ test("a corrupt shard index or chunk is refused", async () => {
 	const bad = arrayReader({ ...info, shard_bytes: [100, 62] }, async (shard, start, end) =>
 		shard === 0 ? index.buffer.slice(0, end - start) : shards[1].buffer.slice(start, end),
 	);
-	await assert.rejects(read(bad, [0]), /invalid shard index/);
+	await assert.rejects(
+		read(bad, [0]),
+		/invalid shard index in shard 0: chunk 0 ends at byte 1000, past the index at 68/,
+	);
 	const short = arrayReader(info, async () => new ArrayBuffer(4));
-	await assert.rejects(read(short, [0]), /truncated shard index/);
+	await assert.rejects(read(short, [0]), /truncated shard index in shard 0/);
 	const wide = arrayReader({ ...info, shape: [4, 4] }, fixture().readRange);
 	await assert.rejects(read(wide, [0]), /invalid matrix chunk/);
 });
@@ -629,7 +632,10 @@ test("a shard index entry with only one half empty is refused", async () => {
 		[0n, EMPTY],
 	]) {
 		const shard = synthetic([[0, [0, ZEROS]]], { index: { 1: entry } });
-		await assert.rejects(read(arrayReader(shard.info, shard.readRange), [1]), /invalid shard index/);
+		await assert.rejects(
+			read(arrayReader(shard.info, shard.readRange), [1]),
+			/invalid shard index in shard 0: chunk 1 /,
+		);
 	}
 });
 

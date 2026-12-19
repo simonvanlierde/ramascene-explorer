@@ -7,6 +7,8 @@ export const LIVE_STATUS = msg.live.status;
 // The change the job API accepts, in percent. GET /catalog states it as
 // tech_change_percent; these are its values, for a job API that does not.
 export const CHANGE_RANGE = { min: -100, max: 1000 };
+// the planner's cap on interventions (plan() throws above it)
+export const MAX_LEVERS = 10;
 export const minus = (n) => String(n).replace("-", "−");
 
 // The URL in ?<key>=, or null unless it is loopback (a local run, or an SSH tunnel) over http or
