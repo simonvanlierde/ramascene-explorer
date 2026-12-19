@@ -15,8 +15,10 @@ permissions:
   contents: read
 
 concurrency:
-  # one production deploy at a time; a newer push to a pull request replaces its upload
-  group: cloudflare-${{ github.event.pull_request.number || 'production' }}
+  # One run per ref at a time, so main's deploys queue in order; a newer push to a pull
+  # request replaces its upload. A run on another branch deploys nothing and cannot
+  # cancel main's.
+  group: cloudflare-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
