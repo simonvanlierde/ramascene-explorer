@@ -88,6 +88,9 @@
       matchUpdateTypes: ["minor", "patch", "pin", "digest"],
       automerge: true,
     },
+    // Renovate's merges skip review, and actions and wrangler run with the deploy token: a person merges these.
+    { matchManagers: ["github-actions"], automerge: false },
+    { matchPackageNames: ["wrangler"], automerge: false },
     // engine/ pins wasm-bindgen exactly: wasm-bindgen-cli must match it, and the
     // local CLI is shared with other repos, so a person bumps both together.
     {
