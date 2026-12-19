@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium, expect, firefox, webkit } from "@playwright/test";
+import { HOST_ERROR, retryHostError } from "./retry.js";
 
 const base = process.argv[2];
 // the data host the build baked in as VITE_DATA_ORIGIN
@@ -98,6 +99,23 @@ for (const [href, size] of [
 // scenarios, which read the whole store.
 const engines = { chromium, firefox, webkit };
 const names = (process.env.CHECK_BROWSERS ?? "chromium,firefox,webkit").split(",");
+// Runs the custom scenario set up on the page; a run the data host failed is run once more.
+// The retry line lists the reads that failed meanwhile, with their status, cf-ray and cache.
+const compute = (page, label, failed) => {
+	const seen = failed.length;
+	const log = (m) => console.log([m, ...failed.slice(seen).map((f) => `  read failed: ${f}`)].join("\n"));
+	return retryHostError(
+		label,
+		async () => {
+			await page.locator("#live-run").click();
+			const state = page.locator("#live-state");
+			await expect(state).toContainText(new RegExp(`Computed in this browser in|${HOST_ERROR}`), { timeout: 120_000 });
+			const text = await state.textContent();
+			if (text.includes(HOST_ERROR)) throw new Error(text);
+		},
+		log,
+	);
+};
 const started = performance.now();
 const at = () => Math.round(performance.now() - started);
 // Records the page's and its workers' requests and console, so a failed wait prints what
@@ -114,7 +132,9 @@ function watch(page, failed) {
 		const entry = open.get(res.request());
 		if (entry) Object.assign(entry, { status: res.status(), ray: h["cf-ray"], cache: h["cf-cache-status"] });
 		if (![200, 206, 204, 304].includes(res.status()) || h["cf-mitigated"])
-			odd.push(`${at()} ${res.status()} ${h["cf-mitigated"] ?? ""} ${h["cf-ray"] ?? ""} ${short(res.url())}`);
+			odd.push(
+				`${at()} ${res.status()} ${h["cf-mitigated"] ?? ""} ${h["cf-ray"] ?? ""} ${h["cf-cache-status"] ?? ""} ${short(res.url())}`,
+			);
 	});
 	page.on("requestfinished", (r) => {
 		const e = open.get(r);
@@ -125,7 +145,7 @@ function watch(page, failed) {
 		const e = open.get(r);
 		open.delete(r);
 		failed.push(
-			`${at()} after ${e ? at() - e.t : "?"} ms ${r.failure()?.errorText} ${e?.status ?? ""} ${e?.ray ?? ""} ${short(r.url())}`,
+			`${at()} after ${e ? at() - e.t : "?"} ms ${r.failure()?.errorText} ${e?.status ?? ""} ${e?.ray ?? ""} ${e?.cache ?? ""} ${short(r.url())}`,
 		);
 	});
 	const log = (m) => logs.push(`${at()} ${m.type()} ${m.text().slice(0, 300)}`);
@@ -201,75 +221,85 @@ for (const engine of names.map((n) => engines[n])) {
 		await page.getByRole("button", { name: "What if…" }).first().click();
 		await page.locator("#live-open").click();
 		await expect(page.locator("#live-state")).toHaveText("Ready to compute in this browser.", { timeout: 120_000 });
-		await page.locator("#live-run").click();
-		await expect(page.locator("#live-state")).toContainText("Computed in this browser in", { timeout: 120_000 });
+		await compute(page, `${engine.name()} single-thread scenario`, failed);
 		assert.deepEqual(await page.evaluate(() => threadCounts), [1]);
 		await page.locator("#live-product").selectOption("5");
 		await page.locator("#live-origin").selectOption("1");
 		await page.locator("#live-consumer").selectOption("5");
 		await page.locator("#live-consumed-reg").selectOption("1");
-		await page.locator("#live-run").click();
-		await expect(page.locator("#live-state")).toContainText("Computed in this browser in", { timeout: 120_000 });
+		await compute(page, `${engine.name()} dense scenario`, failed);
 		const expected = await page.evaluate(() => Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)));
 		assert.deepEqual(await page.evaluate(() => threadCounts), [1, expected]);
 		if (engine !== engines[names[0]]) {
 			console.log(`${engine.name()}: ${expected} threads and a dense calculation passed`);
 			continue;
 		}
-		const parity = await page.evaluate(async (base) => {
-			const reference = await (await fetch(new URL("data/results.json", base))).json();
-			const meta = await (await fetch(new URL("data/browser-engine/manifest-v3.json", base))).json();
-			const w = new Worker(workerUrls[0], { type: "module" });
-			// A trap in a pool thread leaves a call waiting, and page.evaluate with it, so dump()
-			// would never run. The slowest scenario in docs/browser-performance.md takes about 10 s.
-			const call = (body) =>
-				new Promise((resolve, reject) => {
-					setTimeout(() => reject(new Error("a parity call took over 5 minutes")), 300_000);
-					// computing messages only mark a threaded kernel call's start and end
-					w.onmessage = ({ data }) =>
-						"computing" in data
-							? undefined
-							: data.error || data.retrySingle
-								? reject(new Error(data.error ?? "thread pool failed"))
-								: resolve(data.value);
-					w.onerror = (e) => reject(new Error(e.message));
-					w.postMessage({ id: 1, base: new URL("data/browser-engine/", base).href, body, single: false });
-				});
-			try {
-				await call();
-				try {
-					await call({
-						model_details: [
-							{ product: [82], originReg: [7], consumedBy: [81], consumedReg: [7], techChange: [632.7954014961612] },
-						],
+		const parity = await page.evaluate(
+			async ([base, hostError]) => {
+				const reference = await (await fetch(new URL("data/results.json", base))).json();
+				const meta = await (await fetch(new URL("data/browser-engine/manifest-v3.json", base))).json();
+				const w = new Worker(workerUrls[0], { type: "module" });
+				// A trap in a pool thread leaves a call waiting, and page.evaluate with it, so dump()
+				// would never run. The slowest scenario in docs/browser-performance.md takes about 10 s.
+				const call = (body) =>
+					new Promise((resolve, reject) => {
+						setTimeout(() => reject(new Error("a parity call took over 5 minutes")), 300_000);
+						// computing messages only mark a threaded kernel call's start and end
+						w.onmessage = ({ data }) =>
+							"computing" in data
+								? undefined
+								: data.error || data.retrySingle
+									? reject(new Error(data.error ?? "thread pool failed"))
+									: resolve(data.value);
+						w.onerror = (e) => reject(new Error(e.message));
+						w.postMessage({ id: 1, base: new URL("data/browser-engine/", base).href, body, single: false });
 					});
-					throw new Error("singular scenario was accepted");
-				} catch (e) {
-					if (!e.message.includes("singular or ill-conditioned")) throw e;
+				// retryHostError's rule, in the page: a scenario the data host failed runs once more
+				const retries = [];
+				const run = (body, label) =>
+					call(body).catch((e) => {
+						if (!e.message.includes(hostError)) throw e;
+						retries.push(`${label}: ${e.message}; running it again`);
+						return call(body);
+					});
+				try {
+					await run(undefined, "baseline");
+					try {
+						await call({
+							model_details: [
+								{ product: [82], originReg: [7], consumedBy: [81], consumedReg: [7], techChange: [632.7954014961612] },
+							],
+						});
+						throw new Error("singular scenario was accepted");
+					} catch (e) {
+						if (!e.message.includes("singular or ill-conditioned")) throw e;
+					}
+					let worst = 0;
+					let threads;
+					const cases = reference.scenarios.filter((s) => s.id !== "baseline");
+					for (const scenario of cases) {
+						const value = await run({ model_details: scenario.model_details }, `scenario ${scenario.id}`);
+						threads = value.threads;
+						const flows = value.result.flows.scenario;
+						for (let i = 0; i < meta.indicators.length; i++)
+							for (const region of meta.catalog.regions.filter((r) => r.id >= 2 && r.id <= 6)) {
+								let got = 0;
+								for (const p of region.leaves)
+									for (let s = 0; s < meta.sections.length; s++)
+										for (let c = 0; c < meta.countries; c++)
+											got += flows[((i * meta.countries + p) * meta.sections.length + s) * meta.countries + c];
+								const want = reference.results[scenario.id][String(meta.indicators[i])][region.name];
+								worst = Math.max(worst, Math.abs(got - want) / Math.max(Math.abs(want), 1e-12));
+							}
+					}
+					return { worst, threads, count: cases.length, retries };
+				} finally {
+					w.terminate();
 				}
-				let worst = 0;
-				let threads;
-				const cases = reference.scenarios.filter((s) => s.id !== "baseline");
-				for (const scenario of cases) {
-					const value = await call({ model_details: scenario.model_details });
-					threads = value.threads;
-					const flows = value.result.flows.scenario;
-					for (let i = 0; i < meta.indicators.length; i++)
-						for (const region of meta.catalog.regions.filter((r) => r.id >= 2 && r.id <= 6)) {
-							let got = 0;
-							for (const p of region.leaves)
-								for (let s = 0; s < meta.sections.length; s++)
-									for (let c = 0; c < meta.countries; c++)
-										got += flows[((i * meta.countries + p) * meta.sections.length + s) * meta.countries + c];
-							const want = reference.results[scenario.id][String(meta.indicators[i])][region.name];
-							worst = Math.max(worst, Math.abs(got - want) / Math.max(Math.abs(want), 1e-12));
-						}
-				}
-				return { worst, threads, count: cases.length };
-			} finally {
-				w.terminate();
-			}
-		}, base);
+			},
+			[base, HOST_ERROR],
+		);
+		for (const r of parity.retries) console.log(`${engine.name()} ${r}`);
 		assert.equal(parity.count, 155);
 		assert.equal(parity.threads, expected);
 		assert.ok(parity.worst <= 1e-8, `threaded parity: ${parity.worst}`);
@@ -314,8 +344,7 @@ for (const engine of names.map((n) => engines[n])) {
 				["consumed-reg", "1"],
 			])
 				await fallback.locator(`#live-${id}`).selectOption(value);
-			await fallback.locator("#live-run").click();
-			await expect(fallback.locator("#live-state")).toContainText("Computed in this browser in", { timeout: 120_000 });
+			await compute(fallback, "chromium fallback scenario", failed);
 			assert.deepEqual(await fallback.evaluate(() => [workerCount, lastThreads]), [expected > 1 ? 2 : 1, 1]);
 			console.log("chromium: failed pool terminated and calculation retried on one thread");
 		}
