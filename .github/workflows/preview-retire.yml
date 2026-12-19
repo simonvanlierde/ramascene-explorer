@@ -16,9 +16,11 @@ on:
 permissions:
   contents: read
 
-# Shares cloudflare.yml's preview group, so a retire waits for a deploy in flight.
+# Shares cloudflare.yml's preview group, so a retire waits for a deploy in flight. Cancelling
+# would kill that deploy part-way and leave a cancelled check on the merged pull request.
 concurrency:
   group: preview-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   retire:

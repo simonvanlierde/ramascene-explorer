@@ -9,6 +9,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # weekly, for the Firefox and WebKit legs that pull requests skip
+  schedule:
+    - cron: "23 5 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -132,17 +135,13 @@ jobs:
     needs: [playwright-version, engine]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # One job per browser engine, so the slow WebKit projects run beside the others.
+    # One job per browser engine, so the slow WebKit projects run beside the others. A pull
+    # request runs Chromium only; main, the weekly schedule and a manual run add Firefox and
+    # WebKit, which take over half the runner minutes.
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - engine: chromium
-            projects: --project=light --project=dark --project=phone
-          - engine: firefox
-            projects: --project=firefox
-          - engine: webkit
-            projects: --project=safari --project=iphone
+        engine: ${{ fromJSON(github.event_name == 'pull_request' && '["chromium"]' || '["chromium", "firefox", "webkit"]') }}
     # The browsers and their system libraries come with the image, so the job needs
     # no apt or browser download. The tag comes from package.json, so no digest can
     # be pinned next to it. The site self-hosts its fonts (@fontsource), so the
@@ -178,7 +177,14 @@ jobs:
           name: engine-pkg
           path: engine
       - run: pnpm build
-      - run: pnpm exec playwright test ${{ matrix.projects }}
+      - run: |
+          read -ra projects <<<"$PROJECTS"
+          pnpm exec playwright test "${projects[@]}"
+        env:
+          PROJECTS: >-
+            ${{ matrix.engine == 'chromium' && '--project=light --project=dark --project=phone'
+            || matrix.engine == 'firefox' && '--project=firefox'
+            || '--project=safari --project=iphone' }}
       # a failure keeps its trace (DOM, console, timing), for failures only CI shows
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -187,7 +193,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # The ruleset requires this name; it passes only when every engine passed.
+  # The ruleset requires this name; it passes only when every engine that ran passed.
   browser-all:
     name: browser and accessibility tests
     needs: browser
