@@ -52,11 +52,11 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'Range: bytes=0-1' "https://ramascen
 
 ## Check a release file
 
-`release.yml` attests what a release ships: the `dist` tarball with its
-`SHA256SUMS` when a `v*` tag is pushed, and `embodied.parquet` on
-`data-2011-r2` when run by hand from `main`. From v0.7.0 on, a release also carries
-`<tarball>.cdx.json`, a CycloneDX SBOM of the npm packages the page ships, attested
-against the tarball. To check a downloaded file:
+`release.yml` attests what a release ships: the `dist` tarball when a `v*` tag is
+pushed, and `embodied.parquet` on `data-2011-r2` when run by hand from `main`. From
+v0.7.0 on, a release also carries `<tarball>.cdx.json`, a CycloneDX SBOM of the npm
+packages the page ships, attested against the tarball. The release's `SHA256SUMS` is not
+attested: check it with `sha256sum --check`, or check each file with the command below. To check a downloaded file:
 
 ```sh
 gh attestation verify <file> --repo simonvanlierde/ramascene-explorer --signer-workflow simonvanlierde/ramascene-explorer/.github/workflows/release.yml
@@ -89,6 +89,11 @@ GitHub knows, so the tag shows as Verified on GitHub. To check one locally,
 add the maintainer's signing keys (listed at
 <https://api.github.com/users/simonvanlierde/ssh_signing_keys>) to the file
 `gpg.ssh.allowedSignersFile` names, then run `git verify-tag v0.4.0`.
+
+The `protect-release-tags` ruleset covers `refs/tags/data-*` and `refs/tags/v*`: only an
+admin can create, move or delete such a tag. This is what makes the `data` environment's
+`data-*` tag policy mean something, because whoever can push a `data-*` tag could otherwise
+run `data.yml` with the R2 keys.
 
 ## Svelte coverage
 
@@ -202,8 +207,9 @@ release. It then uploads through R2's S3 API:
   `browser-engine/store-<hash>/.complete` marker last, so the marker means the store is whole.
 
 All of them get an immutable `Cache-Control`. Each key is written once (`If-None-Match: *`).
-When a key is already there, the run passes only if the object has the same size, and the
-same SHA-256 where its metadata stores one; anything else fails the run. Nothing is deleted.
+When a key is already there, the run passes only if the object has the same size and the
+same MD5, which R2 computes as the ETag of a single-part upload; anything else fails the run.
+The SHA-256 the upload stores in the object's metadata is not compared: a writer chooses it. Nothing is deleted.
 
 Every deploy and preview checks, over HTTPS on `DATA_ORIGIN`, that the Parquet file and the
 store's `.complete` marker its commit names are there. If not, it fails with "the data for
@@ -217,7 +223,7 @@ Set up once:
    to the `ramascene-explorer-data` bucket only.
 2. Create a `data` GitHub environment whose deployment policy allows the tag pattern `data-*`
    only, with the secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` from that token, and
-   the variable `R2_ACCOUNT_ID` (the same account ID as `CLOUDFLARE_ACCOUNT_ID`).
+   the secret `R2_ACCOUNT_ID` (the same account ID as `CLOUDFLARE_ACCOUNT_ID`).
 
 ## Data host
 

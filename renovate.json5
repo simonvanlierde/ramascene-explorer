@@ -50,6 +50,13 @@
       matchStrings: ["(?<depName>cargo-nextest|cargo-deny|just)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       datasourceTemplate: "crate",
     },
+    // hygiene.yml installs licensecheck with uv run --with, which no manager reads.
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github\\/workflows\\/hygiene\\.yml$/"],
+      matchStrings: ["--with (?<depName>licensecheck)==(?<currentValue>[^\\s]+)"],
+      datasourceTemplate: "pypi",
+    },
     // osv.yml runs the scanner image with docker run, which no manager reads.
     {
       customType: "regex",

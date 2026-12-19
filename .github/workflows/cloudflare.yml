@@ -204,7 +204,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: write # to post and edit the preview comment
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,7 +229,6 @@ jobs:
     timeout-minutes: 15
     # The same browser image as ci.yml's browser job; this job gets no token.
     container:
-      # jactionlint ignore=unpinned-images
       image: mcr.microsoft.com/playwright:v${{ needs.upload.outputs.playwright }}-noble
     env:
       HOME: /root
