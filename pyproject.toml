@@ -21,6 +21,7 @@ precompute = [
 
 [tool.uv]
 package = false
+required-version = ">=0.13.9"
 # Resolve no release younger than 7 days, as Renovate already waits, so a lock refresh or a
 # manual `uv add` cannot pull a release published hours ago.
 exclude-newer = "7 days"
