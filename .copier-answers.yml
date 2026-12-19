@@ -1,5 +1,5 @@
 # Managed by copier. Do not edit by hand. Run: copier update
-_commit: v0.17.0
+_commit: v0.19.0
 _src_path: gh:simonvanlierde/project-templates
 author_email: code@duinlab.nl
 author_name: Simon van Lierde
@@ -23,6 +23,7 @@ python_dir: .
 python_kind: app
 python_layout: flat
 python_version: '3.12'
+robots_txt: false
 site: none
 site_url: https://simonvanlierde.com/ramascene-explorer
 stacks:
