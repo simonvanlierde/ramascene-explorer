@@ -119,7 +119,7 @@ def main():
     out["top5_contributions_full_A"] = [{"matrix_index": int(i), "kg_co2_eq": float(b[i] * x_full[i])} for i in top]
     out["peak_rss_gib"] = rss_gib()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(out, indent=1) + "\n")
+    args.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
 
 

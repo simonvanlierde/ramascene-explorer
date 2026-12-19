@@ -62,7 +62,7 @@ def main():
     if out["relative_difference_vs_L_file"] > 1e-10:
         raise SystemExit(f"pymrio vs L file is {out['relative_difference_vs_L_file']:.1e}, above 1e-10")
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(out, indent=1) + "\n")
+    args.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
 
 

@@ -64,9 +64,11 @@ import warnings
 from collections import Counter
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import numpy as np
 
+ROOT = Path(__file__).resolve().parent.parent
 YEAR = 2011
 FILE_SUFFIX = "v4"  # {A,L,Y,B}_v4.npy, the engine's DATASET_VERSION setting. Zenodo record
 # 10.5281/zenodo.3533196 ships only _v4 files, for every year 1995-2011 (checked 2026-09-26).
@@ -1101,25 +1103,44 @@ def collect_provenance(engine_dir, data_dir, argv):
 
 
 def public_remote(url):
-    """The engine's origin URL, or None for a local path, which must not reach the page."""
-    return None if url is None or url.startswith(("/", ".", "~", "file:")) else url
+    """The engine's origin URL without user name or token, or None for a local path; neither may reach the page."""
+    if url is None or url.startswith(("/", ".", "~", "file:")):
+        return None
+    parts = urlsplit(url)
+    if parts.netloc and "@" in parts.netloc:
+        return urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
+    return url
+
+
+def public_path(path):
+    """An absolute path as relative to the repository, or as "$OUT_DIR"/name outside it."""
+    path = Path(path).expanduser()
+    if path.is_relative_to(ROOT):
+        return shlex.quote(str(path.relative_to(ROOT)))
+    return f'"$OUT_DIR"/{shlex.quote(path.name)}'
 
 
 def public_command(argv):
     """The command line, with no local path in it.
 
-    The dataset directory becomes "$DATASETS_DIR" and an absolute engine path "$ENGINE_DIR".
+    The dataset directory becomes "$DATASETS_DIR", an absolute engine path "$ENGINE_DIR", and any
+    other absolute path a public_path().
     """
     words, previous = [], None
     for a in argv:
+        option, _, value = a.partition("=") if a.startswith("--") else ("", "", "")
         if previous == "--data":
             words.append('"$DATASETS_DIR"')
         elif previous == "--engine" and a.startswith(("/", "~")):
             words.append('"$ENGINE_DIR"')
-        elif a.startswith("--data="):
+        elif option == "--data":
             words.append('--data="$DATASETS_DIR"')
-        elif a.startswith(("--engine=/", "--engine=~")):
+        elif option == "--engine" and value.startswith(("/", "~")):
             words.append('--engine="$ENGINE_DIR"')
+        elif a.startswith(("/", "~")):
+            words.append(public_path(a))
+        elif value.startswith(("/", "~")):
+            words.append(f"{option}={public_path(value)}")
         else:
             words.append(shlex.quote(a))
         previous = a
@@ -1483,19 +1504,36 @@ def main(argv=None):
             sidecars[args.out_flows] = assemble_flows(computed, indicators, sector_names(), provenance, peak)
         if args.out_embodied:
             embodied_meta = assemble_embodied(computed, indicators, country_meta(), sector_names(), provenance, peak)
-    # the Parquet file first: results.json records its size and hash
+    # Every output goes to a temporary name beside it and replaces the old file only once all
+    # are written, so a failure part way never leaves a Parquet file results.json does not describe.
+    staged = {}
+
+    def stage(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        staged[path] = path.with_name(f".{path.name}.partial")
+        return staged[path]
+
+    try:
+        # the Parquet file first: results.json records its size and hash
+        if args.out_embodied:
+            partial = stage(args.out_embodied)
+            write_embodied(partial, computed["embodied"]["flows"], INDICATORS, embodied_meta)
+            output["provenance"]["embodied"] = {**file_record(partial), "file": args.out_embodied.name}
+        for path, doc in {args.out: output, **sidecars}.items():
+            text = json.dumps(doc, indent=1, ensure_ascii=False, allow_nan=False) + "\n"
+            stage(path).write_text(text, encoding="utf-8")
+        stage(args.out.parent / "run-log.md").write_text(run_log(output), encoding="utf-8")
+    except BaseException:
+        for partial in staged.values():
+            partial.unlink(missing_ok=True)
+        raise
+    for path, partial in staged.items():
+        partial.replace(path)
     if args.out_embodied:
-        args.out_embodied.parent.mkdir(parents=True, exist_ok=True)
-        write_embodied(args.out_embodied, computed["embodied"]["flows"], INDICATORS, embodied_meta)
-        output["provenance"]["embodied"] = file_record(args.out_embodied)
         rises = computed["embodied"]["checks"]["rises"]["runs"]
         print(f"{args.out_embodied}: {len(embodied_meta['runs'])} runs, {rises} with a rising cell")
-    for path, doc in {args.out: output, **sidecars}.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(doc, indent=1, ensure_ascii=False, allow_nan=False) + "\n")
     for path in sidecars:
         print(f"{path}: data_kind={sidecars[path]['data_kind']}, {len(sidecars[path]['scenarios'])} runs with detail")
-    (args.out.parent / "run-log.md").write_text(run_log(output))
     r = output["provenance"]["run"]
     print(
         f"{args.out}: data_kind={output['data_kind']}, {r['passed']} of {r['scenarios_run']} scenarios passed, "

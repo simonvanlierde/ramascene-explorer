@@ -400,6 +400,23 @@ def test_command_hides_an_absolute_engine_path_but_keeps_a_relative_one():
     assert precompute.public_command(["--engine", "../ramascene"]).endswith("--engine ../ramascene")
 
 
+@pytest.mark.parametrize(
+    ("argv", "public"),
+    [
+        (["--out", "/home/someone/private/results.json"], '--out "$OUT_DIR"/results.json'),
+        (["--out-flows=/home/someone/flows.json"], '--out-flows="$OUT_DIR"/flows.json'),
+        (["--out-embodied", "~/runs/e.parquet"], '--out-embodied "$OUT_DIR"/e.parquet'),
+        (["--out-regions", str(precompute.ROOT / "data" / "regions.json")], "--out-regions data/regions.json"),
+        ([f"--out={precompute.ROOT / 'data' / 'results.json'}"], "--out=data/results.json"),
+        (["--out", "data/results.json"], "--out data/results.json"),
+    ],
+)
+def test_command_keeps_no_absolute_output_path(argv, public):
+    command = precompute.public_command([*argv, "--run"])
+    assert command == f"uv run python pipeline/precompute.py {public} --run"
+    assert "someone" not in command and str(precompute.ROOT) not in command
+
+
 def test_scenarios_without_a_technology_change_are_refused_by_name():
     final_demand_only = [s for s in precompute.SCENARIOS if s["model_details"][0]["consumedBy"] == [FINAL_CONSUMPTION]]
     with pytest.raises(ValueError, match="zero_change_control"):
@@ -465,6 +482,19 @@ def test_page_fixture_is_synthetic_and_shaped_like_real_output():
     assert set(fixture["results"]) == set(ids)
     assert fixture["failed"] and {f["id"] for f in fixture["failed"]} <= grid_ids - set(ids)
     assert fixture["grid"] == precompute.GRID
+
+
+@pytest.mark.parametrize(
+    ("remote", "public"),
+    [
+        ("https://someone:ghp_SECRET@github.com/x/r.git", "https://github.com/x/r.git"),  # gitleaks:allow
+        ("https://ghp_SECRET@github.com/x/ramascene.git", "https://github.com/x/ramascene.git"),
+        ("https://some@one:p@ss@example.org:8443/r.git", "https://example.org:8443/r.git"),
+        ("ssh://git@github.com/x/ramascene.git", "ssh://github.com/x/ramascene.git"),
+    ],
+)
+def test_engine_remote_drops_its_user_name_and_token(remote, public):
+    assert precompute.public_remote(remote) == public
 
 
 def test_engine_remote_is_recorded_only_when_it_is_not_a_local_path():
