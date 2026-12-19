@@ -87,8 +87,11 @@ pub enum Error {
     Dimensions,
     /// An input holds NaN or an infinity.
     NonFinite,
-    /// A pivot is too small for float32 data, or the result is not finite.
+    /// A pivot is too small for float32 data, the changed economy is not productive,
+    /// or the result is not finite.
     Singular,
+    /// `epsilon` is not a positive finite number.
+    Epsilon,
     /// A chunk is not valid gzip, fails its CRC-32, or has the wrong size.
     Chunk,
     /// A decoded chunk holds NaN or an infinity.
@@ -101,6 +104,7 @@ impl std::fmt::Display for Error {
             Self::Dimensions => "invalid solve dimensions",
             Self::NonFinite => "the solve needs finite numbers",
             Self::Singular => "singular or ill-conditioned scenario",
+            Self::Epsilon => "the solve needs a positive finite epsilon",
             Self::Chunk => "invalid matrix chunk",
             Self::ChunkValues => "invalid matrix values",
         })
@@ -118,14 +122,19 @@ fn finite(values: &[f64]) -> Result<(), Error> {
 /// W = (I − ΔA T)⁻¹ ΔA X = ΔA (I − T ΔA)⁻¹ X, solved in whichever form is smaller.
 ///
 /// `delta` is ΔA (r × k), `t` is L[K, R] (k × r) and `x` is X₀[K, :] (k × c); the
-/// result is W (r × c), row-major. A pivot at or below `epsilon · scale · n` is
-/// refused, where the scale includes each row's terms before I − ΔA T cancels.
+/// result is W (r × c), row-major. A pivot is refused when `epsilon · scale · n`
+/// exceeds [`ACCURACY`] times it, where the scale includes each row's terms before
+/// I − ΔA T cancels. A system with det ≤ 0 is past a singular point: A′ is not
+/// productive, so it is refused, as is a changed output X′[K,:] = X₀[K,:] + T W
+/// with a row total below −[`ACCURACY`] times its terms (an even number of
+/// crossings keeps det > 0).
 ///
 /// # Errors
 ///
 /// [`Error::Dimensions`] when a length disagrees with `r`, `k` and `c`,
+/// [`Error::Epsilon`] unless `epsilon` is positive and finite,
 /// [`Error::NonFinite`] for a NaN or infinite input, and [`Error::Singular`]
-/// when a pivot is refused or the result is not finite.
+/// when a pivot or the sign of the result is refused or the result is not finite.
 pub fn correction(
     delta: &[f64],
     t: &[f64],
@@ -138,27 +147,43 @@ pub fn correction(
     if r == 0 || k == 0 || c == 0 || delta.len() != r * k || t.len() != k * r || x.len() != k * c {
         return Err(Error::Dimensions);
     }
+    if !(epsilon > 0.0 && epsilon.is_finite()) {
+        return Err(Error::Epsilon);
+    }
     finite(delta)?;
     finite(t)?;
     finite(x)?;
     let w = if r <= k {
         let (s, rhs, scale) = small_system(delta, t, x, r, k, c, prefer_dense(delta));
-        solve(
+        let w = solve(
             MatRef::from_row_major_slice(&s, r, r),
             MatRef::from_row_major_slice(&rhs, r, c),
             scale,
             epsilon,
-        )?
+        )?;
+        // T W, the change in X[K,:]
+        let mut tw = Mat::zeros(k, c);
+        matmul(
+            tw.as_mut(),
+            Accum::Replace,
+            MatRef::from_row_major_slice(t, k, r),
+            w.as_ref(),
+            1.0,
+        );
+        productive(x, |i, j| tw[(i, j)], k, c)?;
+        w
     } else {
         // S = I − T ΔA (k × k), W = ΔA S⁻¹ X
         let scale = max_row_scale(t, r, &abs_row_sums(delta, k));
-        let x = MatRef::from_row_major_slice(x, k, c);
+        let xm = MatRef::from_row_major_slice(x, k, c);
         let mut s = vec![0.0; k * k];
         for i in 0..k {
             s[i * k + i] = 1.0;
         }
         product(&mut s, t, delta, k, r, k, -1.0);
-        let v = solve(MatRef::from_row_major_slice(&s, k, k), x, scale, epsilon)?;
+        let v = solve(MatRef::from_row_major_slice(&s, k, k), xm, scale, epsilon)?;
+        // V = X + T ΔA V is X′[K,:] itself
+        productive(x, |i, j| v[(i, j)] - xm[(i, j)], k, c)?;
         let v: Vec<f64> = (0..k)
             .flat_map(|i| (0..c).map(move |j| (i, j)))
             .map(|(i, j)| v[(i, j)])
@@ -173,6 +198,27 @@ pub fn correction(
         .collect();
     finite(&out).map_err(|_| Error::Singular)?;
     Ok(out)
+}
+
+/// The bar on float32 accuracy: a pivot is refused when `epsilon · norm · n`
+/// exceeds this fraction of it, so an accepted solve is accurate to about 0.1%.
+pub const ACCURACY: f64 = 1e-3;
+
+// Refuses a changed output X₀ + D (k × c, X₀ row-major) with a row total below
+// −ACCURACY times the row's terms: total output is never negative in a productive economy.
+fn productive(x: &[f64], d: impl Fn(usize, usize) -> f64, k: usize, c: usize) -> Result<(), Error> {
+    for (i, row) in x.chunks_exact(c).enumerate().take(k) {
+        let (mut total, mut terms) = (0.0, 0.0);
+        for (j, v) in row.iter().enumerate() {
+            let dv = d(i, j);
+            total += v + dv;
+            terms += v.abs() + dv.abs();
+        }
+        if total.is_nan() || total < -ACCURACY * terms {
+            return Err(Error::Singular);
+        }
+    }
+    Ok(())
 }
 
 // Each row's sum of absolute values, for a row-major matrix `width` wide.
@@ -245,7 +291,8 @@ fn add_scaled(out: &mut [f64], v: f64, row: &[f64]) {
     }
 }
 
-// Partial-pivot LU, refusing a pivot that float32 data cannot tell apart from zero.
+// Partial-pivot LU, refusing a pivot that float32 data cannot pin down, and a
+// determinant at or below zero: the sign of U's diagonal times the row swaps' parity.
 fn solve(
     s: MatRef<'_, f64>,
     rhs: MatRef<'_, f64>,
@@ -261,10 +308,32 @@ fn solve(
     }
     let lu = s.partial_piv_lu();
     let u = lu.U();
-    if (0..n).any(|i| u[(i, i)].abs() <= epsilon * norm * n as f64) {
+    let bar = epsilon * norm * n as f64;
+    if (0..n).any(|i| u[(i, i)].is_nan() || bar > ACCURACY * u[(i, i)].abs()) {
+        return Err(Error::Singular);
+    }
+    let negative = (0..n).filter(|&i| u[(i, i)] < 0.0).count();
+    if (negative + swaps(lu.P().arrays().0)) % 2 == 1 {
         return Err(Error::Singular);
     }
     Ok(lu.solve(rhs))
+}
+
+// The parity of a permutation, as the number of transpositions: n minus its cycles.
+fn swaps(forward: &[usize]) -> usize {
+    let mut seen = vec![false; forward.len()];
+    let mut cycles = 0;
+    for start in 0..forward.len() {
+        if !seen[start] {
+            cycles += 1;
+            let mut i = start;
+            while !seen[i] {
+                seen[i] = true;
+                i = forward[i];
+            }
+        }
+    }
+    forward.len() - cycles
 }
 
 /// out (f × c) += hᵀ z, for `h` (b × f) rows of flow totals and `z` (b × c), all row-major.
@@ -452,11 +521,11 @@ mod tests {
 
     #[test]
     fn solve_pivots_and_refuses_a_singular_matrix() {
-        // a zero first pivot needs a row swap
-        let s = [0.0, 2.0, 1.0, 3.0];
+        // a zero first pivot needs a row swap; det = 2, from U's diagonal (−1, 2) and one swap
+        let s = [0.0, 2.0, -1.0, 3.0];
         let x = solve(
             MatRef::from_row_major_slice(&s, 2, 2),
-            MatRef::from_row_major_slice(&[4.0, 7.0], 2, 1),
+            MatRef::from_row_major_slice(&[4.0, 5.0], 2, 1),
             1.0,
             f64::EPSILON,
         )
@@ -472,14 +541,41 @@ mod tests {
         assert_eq!(singular.err(), Some(Error::Singular));
     }
 
-    // A pivot p after cancellation, with the terms before it near 2: refused at or
-    // below epsilon · 2 · n, so 1.5ε (n = 1) and 3ε (n = 2) fail and 2.5ε, 5ε pass.
+    // Partial pivoting turns this permutation matrix into I with two swaps (a 3-cycle), so the
+    // parity is even: det +1 is solved and the same matrix with one entry negated (det −1) is refused.
+    #[test]
+    fn solve_counts_the_parity_of_a_three_cycle() {
+        let rhs = [4.0, 5.0, 6.0];
+        let s = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let rhs_ref = MatRef::from_row_major_slice(&rhs, 3, 1);
+        let x = solve(
+            MatRef::from_row_major_slice(&s, 3, 3),
+            rhs_ref,
+            1.0,
+            f64::EPSILON,
+        )
+        .unwrap();
+        assert_eq!((x[(0, 0)], x[(1, 0)], x[(2, 0)]), (5.0, 6.0, 4.0));
+        let s = [0.0, 0.0, -1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let refused = solve(
+            MatRef::from_row_major_slice(&s, 3, 3),
+            rhs_ref,
+            1.0,
+            f64::EPSILON,
+        );
+        assert_eq!(refused.err(), Some(Error::Singular));
+    }
+
+    // A pivot p after cancellation, with the terms before it near 2: refused below
+    // epsilon · 2 · n / ACCURACY, so 1500ε (n = 1) and 3000ε (n = 2) fail and 2500ε, 5000ε pass.
     #[test]
     fn the_threshold_uses_the_scale_before_cancellation() {
         let eps = 2f64.powi(-23);
         let one = |p: f64| correction(&[(1.0 - p) / 2.0], &[2.0], &[1.0], 1, 1, 1, eps);
-        assert_eq!(one(1.5 * eps), Err(Error::Singular));
-        assert!(one(2.5 * eps).is_ok());
+        // a pivot at 100 · ε · scale
+        assert_eq!(one(200.0 * eps), Err(Error::Singular));
+        assert_eq!(one(1500.0 * eps), Err(Error::Singular));
+        assert!(one(2500.0 * eps).is_ok());
         // the K × K form: two rows into one column
         let wide = |p: f64| {
             correction(
@@ -492,8 +588,8 @@ mod tests {
                 eps,
             )
         };
-        assert_eq!(wide(1.5 * eps), Err(Error::Singular));
-        assert!(wide(2.5 * eps).is_ok());
+        assert_eq!(wide(1500.0 * eps), Err(Error::Singular));
+        assert!(wide(2500.0 * eps).is_ok());
         // n = 2: S = diag(1, p)
         let two = |p: f64| {
             correction(
@@ -506,8 +602,86 @@ mod tests {
                 eps,
             )
         };
-        assert_eq!(two(3.0 * eps), Err(Error::Singular));
-        assert!(two(5.0 * eps).is_ok());
+        assert_eq!(two(3000.0 * eps), Err(Error::Singular));
+        assert!(two(5000.0 * eps).is_ok());
+    }
+
+    // Past a singular point A′ is not productive: det(S) < 0 with one crossing, and
+    // det(S) > 0 but negative output with two, in both forms.
+    #[test]
+    fn a_non_productive_economy_is_refused() {
+        let eps = 2f64.powi(-23);
+        // 1 − 0.092 · (1 + 10) / 0.908 < 0: a = 0.092 at +1000%
+        let l = 1.0 / (1.0 - 0.092);
+        assert_eq!(
+            correction(&[0.092 * 10.0], &[l], &[1.0], 1, 1, 1, eps),
+            Err(Error::Singular)
+        );
+        // no output to go negative: only the sign of det refuses it
+        assert_eq!(
+            correction(&[0.092 * 10.0], &[l], &[0.0], 1, 1, 1, eps),
+            Err(Error::Singular)
+        );
+        let q = 0.5;
+        let d = f64::midpoint(1.0, q);
+        // two rows into one column: S = 1 − 2d = −q, the K × K form
+        assert_eq!(
+            correction(&[d / 2.0, d / 2.0], &[2.0, 2.0], &[1.0], 2, 1, 1, eps),
+            Err(Error::Singular)
+        );
+        // S = diag(−q, −q): det > 0, X′ = 1 − (1 + q) / q < 0
+        assert_eq!(
+            correction(
+                &[d, 0.0, 0.0, d],
+                &[2.0, 0.0, 0.0, 2.0],
+                &[1.0, 1.0],
+                2,
+                2,
+                1,
+                eps
+            ),
+            Err(Error::Singular)
+        );
+        // the K × K form of the same: three rows, the third unchanged
+        assert_eq!(
+            correction(
+                &[d, 0.0, 0.0, d, 0.0, 0.0],
+                &[2.0, 0.0, 0.0, 0.0, 2.0, 0.0],
+                &[1.0, 1.0],
+                3,
+                2,
+                1,
+                eps
+            ),
+            Err(Error::Singular)
+        );
+        // before the crossing all four pass
+        let d = (1.0 - q) / 2.0;
+        assert!(
+            correction(
+                &[d, 0.0, 0.0, d],
+                &[2.0, 0.0, 0.0, 2.0],
+                &[1.0, 1.0],
+                2,
+                2,
+                1,
+                eps
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn epsilon_must_be_positive_and_finite() {
+        let l = 1.0 / (1.0 - 0.092);
+        let d = 0.092 * 9.869_565_217_391_305;
+        for e in [f64::NAN, -1.0, 0.0, f64::INFINITY] {
+            assert_eq!(
+                correction(&[d], &[l], &[1.0], 1, 1, 1, e),
+                Err(Error::Epsilon),
+                "{e}"
+            );
+        }
     }
 
     #[test]

@@ -98,6 +98,25 @@ def test_matches_a_direct_solve(case, change, arrays, monkeypatch):
     assert_allclose(got, direct(changed, y), rtol=1e-12, atol=0, strict=True)
 
 
+def test_h_is_read_in_batches_of_256_rows():
+    # final demand on 300 products, so J has 300 rows to fold
+    n = 300
+    tiny = Tiny(np.kron(np.eye(n // 2), A), VIA_ROWS, y=np.ones((n, 1)))
+    tiny.meta |= {"products": n, "catalog": CATALOG | {"products": [{"id": 12, "leaves": list(range(n))}]}}
+    h_rows = []
+    read = tiny.read
+
+    def recording(name, rows, columns=None):
+        if name == "H":
+            h_rows.append(len(rows))
+        return read(name, rows, columns)
+
+    tiny.read = recording
+    got = ne.scenario_flows(tiny, [step(product=[12], consumedBy=[30], techChange=[-50])])
+    assert h_rows == [256, 44]
+    assert_allclose(got, direct(tiny.a, tiny.y / 2), rtol=1e-12, atol=0)
+
+
 # Two countries: rows and columns are country * 2 + product, Y has a column per consuming country.
 A2 = np.array([[0.1, 0.05, 0.02, 0.08], [0.15, 0.2, 0.04, 0.01], [0.03, 0.06, 0.12, 0.09], [0.07, 0.02, 0.1, 0.05]])
 Y2 = np.array([[1.0, 2.0], [3.0, 1.0], [2.0, 2.0], [1.0, 3.0]])
@@ -164,7 +183,7 @@ def test_plan_accepts_the_bounds(change):
 
 # The pivot threshold, ported from the_threshold_uses_the_scale_before_cancellation and
 # cancellation_is_refused_and_inputs_are_checked in engine/src/lib.rs. A pivot p after
-# cancellation, with the terms before it near 2, is refused at or below epsilon * 2 * n.
+# cancellation, with the terms before it near 2, is refused below epsilon * 2 * n / ACCURACY.
 EPS = 2.0**-23
 L1 = 1 / (1 - 0.092)
 
@@ -186,17 +205,19 @@ def two(p):
 @pytest.mark.parametrize(
     ("args", "epsilon", "refused"),
     [
-        (one(1.5 * EPS), EPS, True),
-        (one(2.5 * EPS), EPS, False),
-        (wide(1.5 * EPS), EPS, True),
-        (wide(2.5 * EPS), EPS, False),
-        (two(3 * EPS), EPS, True),
-        (two(5 * EPS), EPS, False),
+        (one(200 * EPS), EPS, True),
+        (one(1500 * EPS), EPS, True),
+        (one(2500 * EPS), EPS, False),
+        (wide(1500 * EPS), EPS, True),
+        (wide(2500 * EPS), EPS, False),
+        (two(3000 * EPS), EPS, True),
+        (two(5000 * EPS), EPS, False),
         # 1 - dA L = 0 for a = 0.092 and a change of 986.95...%
         (([[0.092 * 9.869_565_217_391_305]], [[L1]], [[1.0]]), EPS, True),
         (([[0.092 * 9.8]], [[L1]], [[1.0]]), EPS, False),
     ],
-    ids=["one 1.5 eps", "one 2.5 eps", "wide 1.5 eps", "wide 2.5 eps", "two 3 eps", "two 5 eps", "cancels",
+    ids=["one 100 eps scale", "one 1500 eps", "one 2500 eps", "wide 1500 eps", "wide 2500 eps", "two 3000 eps",
+         "two 5000 eps", "cancels",
          "near cancelling"],
 )  # fmt: skip
 def test_the_threshold_matches_the_rust_kernel(args, epsilon, refused):
@@ -208,7 +229,7 @@ def test_the_threshold_matches_the_rust_kernel(args, epsilon, refused):
         assert np.isfinite(ne.correction(delta, t, x, epsilon)).all()
 
 
-@pytest.mark.parametrize(("pivot", "refused"), [(1.5, True), (2.5, False)])
+@pytest.mark.parametrize(("pivot", "refused"), [(1500, True), (2500, False)])
 def test_the_default_threshold_is_the_stored_epsilon(pivot, refused):
     delta, t, x = (np.asarray(m) for m in one(pivot * EPS))
     if refused:
@@ -216,6 +237,48 @@ def test_the_default_threshold_is_the_stored_epsilon(pivot, refused):
             ne.correction(delta, t, x)
     else:
         assert np.isfinite(ne.correction(delta, t, x)).all()
+
+
+# Past a singular point A' is not productive, ported from a_non_productive_economy_is_refused in
+# engine/src/lib.rs: det(S) < 0 with one crossing, det(S) > 0 but negative output with two.
+Q = 0.5
+D = (1 + Q) / 2
+
+
+@pytest.mark.parametrize(
+    ("delta", "t", "x"),
+    [
+        ([[0.092 * 10]], [[L1]], [[1.0]]),
+        ([[0.092 * 10]], [[L1]], [[0.0]]),
+        ([[D / 2], [D / 2]], [[2.0, 2.0]], [[1.0]]),
+        ([[D, 0], [0, D]], [[2.0, 0], [0, 2.0]], [[1.0], [1.0]]),
+        ([[D, 0], [0, D], [0, 0]], [[2.0, 0, 0], [0, 2.0, 0]], [[1.0], [1.0]]),
+    ],
+    ids=["+1000%", "+1000% without output", "K x K form", "two crossings", "two crossings, K x K form"],
+)
+def test_a_non_productive_economy_is_refused(delta, t, x):
+    with pytest.raises(ValueError, match="singular or ill-conditioned"):
+        ne.correction(np.asarray(delta), np.asarray(t), np.asarray(x))
+
+
+def test_before_the_crossing_is_accepted():
+    d = (1 - Q) / 2
+    assert np.isfinite(ne.correction(np.array([[d, 0], [0, d]]), np.diag([2.0, 2.0]), np.ones((2, 1)))).all()
+
+
+def test_a_row_swap_counts_in_the_sign_of_det():
+    # T = I, so S = I - dA: S = [[0, 2], [-1, 3]] has det 2, from U's diagonal (-1, 2) and one row swap
+    t = np.eye(2)
+    assert_allclose(ne.correction(np.array([[1.0, -2.0], [1.0, -2.0]]), t, np.ones((2, 1))), [[-0.5], [-0.5]])
+    # S = [[0, 2], [1, 3]] has det -2; with no output only the sign of det refuses it
+    with pytest.raises(ValueError, match="singular or ill-conditioned"):
+        ne.correction(np.array([[1.0, -2.0], [-1.0, -2.0]]), t, np.zeros((2, 1)))
+
+
+@pytest.mark.parametrize("epsilon", [np.nan, -1.0, 0.0, np.inf, True])
+def test_epsilon_must_be_positive_and_finite(epsilon):
+    with pytest.raises(ValueError, match="positive finite epsilon"):
+        ne.correction(np.array([[0.092 * 9.8]]), np.array([[L1]]), np.array([[1.0]]), epsilon)
 
 
 def test_correction_refuses_an_overflowing_result():
@@ -315,8 +378,10 @@ def test_plan_refuses_more_than_ten_steps():
         ne.plan(Tiny(A, VIA_ROWS).meta, step())
 
 
-def test_plan_refuses_bool_catalog_leaves():
-    meta = Tiny(A, VIA_ROWS).meta | {"catalog": CATALOG | {"products": [{"id": 10, "leaves": [True]}]}}
+@pytest.mark.parametrize("leaf", [True, -1, 2])
+def test_plan_refuses_bad_catalog_leaves(leaf):
+    # two products: leaf 2 is one past the end
+    meta = Tiny(A, VIA_ROWS).meta | {"catalog": CATALOG | {"products": [{"id": 10, "leaves": [leaf]}]}}
     with pytest.raises(ValueError, match="invalid catalog indices"):
         ne.plan(meta, [step()])
 
@@ -495,23 +560,19 @@ def test_published_scenarios_match_ramascene(monkeypatch):
     for s in runs:
         for (indicator, region), got in scenario_check.numpy_totals(store, s["model_details"], regions).items():
             want = reference["results"][s["id"]][str(indicator)][region]
+            # max() keeps worst when the difference is NaN, so a NaN total would pass unseen
+            assert np.isfinite(got), (s["id"], indicator, region)
             worst = max(worst, abs(got - want) / max(abs(want), 1e-12))
     print(f"worst relative difference: {worst:.2e}")
     # NOTE: the page's own test measures 5.5e-9 against the same results (float32 store); 1e-8 catches a regression
     assert worst <= 1e-8
-    with pytest.raises(ValueError, match="singular or ill-conditioned"):
-        ne.scenario_flows(
-            store,
-            [
-                {
-                    "product": [82],
-                    "originReg": [7],
-                    "consumedBy": [81],
-                    "consumedReg": [7],
-                    "techChange": [632.7954014961612],
-                }
-            ],
-        )
+    # the parity test's selection: near its singular point, and past it at +640% and +1000%
+    for change in (632.7954014961612, 640, 1000):
+        with pytest.raises(ValueError, match="singular or ill-conditioned"):
+            ne.scenario_flows(
+                store,
+                [{"product": [82], "originReg": [7], "consumedBy": [81], "consumedReg": [7], "techChange": [change]}],
+            )
 
 
 def test_a_change_too_large_for_a_float_is_refused():

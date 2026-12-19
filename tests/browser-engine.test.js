@@ -592,7 +592,8 @@ test("the wasm correction solves its system at awkward shapes", () => {
 	]) {
 		const delta = Float64Array.from({ length: r * k }, () => (Math.abs(random()) < density / 2 ? random() / k : 0));
 		const t = Float64Array.from({ length: k * r }, () => random() / r);
-		const x = Float64Array.from({ length: k * c }, random);
+		// output is not negative: the kernel refuses a changed output below zero
+		const x = Float64Array.from({ length: k * c }, () => random() + 0.5);
 		const w = correction(delta, t, x, r, k, c, 1e-7);
 		const dot = (i, j, m, width) => {
 			let sum = 0;
