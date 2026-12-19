@@ -26,10 +26,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - id: prek-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/prek
+          key: prek-hooks-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
       # prek is this action author's own binary, so the digest pin above is the
       # trust anchor. The hook revs, which decide the results, are pinned in
       # .pre-commit-config.yaml.
       - uses: j178/prek-action@44924fe9ef4a6f88253c4b6b1bf11c689d3ce53d # v3.1.0
+        with:
+          cache: false
         env:
           # betterleaks scans staged changes only, and CI stages nothing: GitHub
           # secret scanning is the server-side check.
@@ -39,6 +47,12 @@ jobs:
           # Enables zizmor's online audits (impostor commits, known-vulnerable
           # actions). Read-only, like the workflow's permissions.
           GH_TOKEN: ${{ github.token }}
+
+      - if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.prek-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/prek
+          key: ${{ steps.prek-cache.outputs.cache-primary-key }}
 
   dependency-review:
     name: dependency review
@@ -79,6 +93,11 @@ jobs:
       # The allow-list is in scripts/check-licenses.js.
       - run: pnpm run licenses
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          cache-dependency-glob: |
+            uv.lock
+            .github/workflows/hygiene.yml
+          save-cache: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
       # licensecheck reads the installed metadata and fails on a license its table says
       # MIT cannot take; the precompute group is what pipeline/ imports at run time.
       - run: uv export --locked --no-default-groups --group precompute --no-hashes --no-annotate --no-header --no-emit-project -q -o "$RUNNER_TEMP/requirements.txt"
