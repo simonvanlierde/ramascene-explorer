@@ -240,6 +240,22 @@ test("a live run never inherits the published calculation checks", async ({ page
 	);
 });
 
+test("Escape in a picker's search box puts the focus back on its search button", async ({ page }) => {
+	// a list of more than ten gets the search button
+	const products = Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, name: `Product ${i}` }));
+	await page.route(`${API}/catalog`, (route) => route.fulfill({ json: { ...catalog, products } }));
+	await page.goto(`?data=tests/fixture.json&api=${API}`);
+	await openLive(page);
+	const search = page.locator("#live-form .pick-s").first();
+	await search.click();
+	await expect(page.locator("#live-form .pick-q")).toBeFocused();
+	await page.keyboard.type("Product 3");
+	await page.keyboard.press("Escape");
+	await expect(page.locator("#live-form .pick-q")).toHaveCount(0);
+	await expect(search).toBeFocused();
+	await expect(page.locator("#live-run")).toBeVisible();
+});
+
 test("the change field holds to the job API's range", async ({ page }) => {
 	const posts = [];
 	await routeJob(page, job, (body) => {
