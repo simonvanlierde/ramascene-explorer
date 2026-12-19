@@ -477,13 +477,38 @@ test("a phone puts the content first and the selection in a sheet", async ({ pag
 	await ready(page);
 	await expect(page.locator("#side")).toBeHidden();
 	await page.locator(".dock .filters").click();
-	await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
+	const done = page.getByRole("button", { name: "Done" });
+	await expect(done).toBeFocused();
 	await expectNoAxeViolations(page);
+	// the sheet covers most of the page: Tab never reaches a control under it (WCAG 2.4.11)
+	const under = [];
+	for (let i = 0; i < 60; i++) {
+		await page.keyboard.press("Tab");
+		const at = await page.evaluate(() => {
+			const el = document.activeElement;
+			return el === document.body || document.getElementById("side").contains(el) ? null : el.outerHTML.slice(0, 80);
+		});
+		if (at) under.push(at);
+	}
+	expect(under).toEqual([]);
+	await done.focus();
 	await page.keyboard.press("Escape");
 	await expect(page.locator("#side")).toBeHidden();
 	await expect(page.locator(".dock .filters")).toBeFocused();
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 	expect(overflow).toBe(0);
+});
+
+test("a quick switch to What if… shows every band, unmasked", async ({ page, isMobile }) => {
+	test.skip(isMobile, "the sidebar's mode switch");
+	await page.goto(FIXTURE);
+	await ready(page);
+	await mapAtRest(page);
+	// a new question starts the bands' reveal; What if… within its 0.8 s must not freeze it
+	const side = page.locator("#side");
+	await side.getByRole("button", { name: "Production", exact: true }).click();
+	await side.getByRole("button", { name: "What if…", exact: true }).click();
+	await expect(page.locator("svg.map g.bands")).not.toHaveAttribute("mask");
 });
 
 test("the honesty notes stay on screen: Published scenarios · not forecasts, and 'would have'", async ({ page }) => {

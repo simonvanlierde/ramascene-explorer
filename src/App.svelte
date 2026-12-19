@@ -189,8 +189,11 @@ let headerH = $state(0);
 // the synthetic-data banner sticks above the header; the shell and the overlays sit below it
 let bannerH = $state(0);
 let sheetOpener = $state();
-function closeSheet() {
+// while it is up the page under it is inert; a phone turned wide shows no sheet, so nothing is
+const covered = $derived(sheet && !wide.current);
+async function closeSheet() {
 	sheet = false;
+	await tick();
 	sheetOpener?.focus();
 }
 const summary = $derived(
@@ -290,10 +293,10 @@ $effect(() => {
 	</a>
 {/snippet}
 
-<a class="skip" href={ready ? "#app" : flowsError || empty ? "#empty" : "#loading"} inert={ui.panel !== null}>{ready ? msg.app.skipMap : msg.app.skipMain}</a>
+<a class="skip" href={ready ? "#app" : flowsError || empty ? "#empty" : "#loading"} inert={ui.panel !== null || covered}>{ready ? msg.app.skipMap : msg.app.skipMain}</a>
 <div class="shell" style:--header-h={headerH ? `${headerH}px` : null} style:--banner-h={bannerH ? `${bannerH}px` : null}>
 	<!-- on a wide screen Details sits beside the header and the sidebar, so both stay live; on a phone it is modal -->
-	<header class="top" inert={ui.panel !== null && !wide.current} bind:offsetHeight={headerH}>
+	<header class="top" inert={(ui.panel !== null && !wide.current) || covered} bind:offsetHeight={headerH}>
 		<div class="brand">
 			<svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--acc)" /><g fill="#fff"><polygon points="6.68,25.16 7.18,23.84 7.71,22.59 8.26,21.43 8.85,20.33 9.46,19.32 10.09,18.39 10.74,17.53 11.41,16.76 12.1,16.06 12.8,15.45 13.51,14.91 14.23,14.44 14.95,14.05 15.68,13.72 16.41,13.46 17.15,13.26 17.9,13.11 18.66,13.02 19.43,12.98 20.23,12.98 21.05,13.04 21.89,13.14 22.77,13.29 23.68,13.49 24.32,4.51 22.93,4.61 21.58,4.78 20.26,5.03 18.99,5.35 17.77,5.75 16.59,6.23 15.47,6.78 14.41,7.41 13.4,8.1 12.46,8.86 11.58,9.68 10.77,10.56 10.02,11.49 9.34,12.47 8.71,13.5 8.14,14.58 7.63,15.7 7.16,16.86 6.75,18.08 6.38,19.33 6.05,20.64 5.77,21.99 5.52,23.39 5.32,24.84" /><circle cx="24" cy="9" r="4.5" /></g></svg>
 			<h1>RaMa-Scene Explorer</h1>
@@ -313,13 +316,13 @@ $effect(() => {
 		<Sidebar {data} {meta} {sum} {whatif} {live} {loadingRun} {setMode} {setRun} {retry} {sheet} {tools} onclose={closeSheet} inert={ui.panel !== null && !wide.current}>
 			{#snippet custom()}{@render livePanel()}{/snippet}
 		</Sidebar>
-		<main class="main" id="app" tabindex="-1" inert={ui.panel !== null}>
+		<main class="main" id="app" tabindex="-1" inert={ui.panel !== null || covered}>
 			<Sentence {data} {meta} {sum} {whatif} {text} />
 			<Strip {meta} {sum} {conts} {worldCard} {whatif} {extent} />
 			<FlowMap {meta} {sum} {whatif} {extent} {play} {stop} {loadingRun} {retry} />
 		</main>
 		<Details {data} {meta} {sum} {mirror} {whatif} {run} {text} {live} />
-		<nav class="dock" aria-label={msg.app.dock} inert={ui.panel !== null}>
+		<nav class="dock" aria-label={msg.app.dock} inert={ui.panel !== null || covered}>
 			<div class="seg big" role="group" aria-label={msg.mode.label}>
 				<button type="button" aria-pressed={ui.mode === "flows"} onclick={() => setMode("flows")}>{msg.mode.flows(data.base_year)}</button>
 				<button type="button" aria-pressed={ui.mode === "whatif"} onclick={() => setMode("whatif")}>{msg.mode.whatif}</button>

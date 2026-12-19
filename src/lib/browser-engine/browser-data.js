@@ -41,13 +41,16 @@ export function arrayReader(info, readRange, { cacheBytes = 16 * 1024 ** 2 } = {
 				shard,
 				readRange(shard, start, size)
 					.then((buffer) => {
-						if (buffer.byteLength !== 16 * perShard) throw new Error("truncated shard index");
+						if (buffer.byteLength !== 16 * perShard) throw new Error(`truncated shard index in shard ${shard}`);
 						const view = new DataView(buffer);
 						return Array.from({ length: perShard }, (_, i) => {
 							const offset = view.getBigUint64(16 * i, true);
 							const bytes = view.getBigUint64(16 * i + 8, true);
 							if (offset === EMPTY && bytes === EMPTY) return null;
-							if (offset + bytes > BigInt(start)) throw new Error("invalid shard index");
+							if (offset + bytes > BigInt(start))
+								throw new Error(
+									`invalid shard index in shard ${shard}: chunk ${i} ends at byte ${offset + bytes}, past the index at ${start}`,
+								);
 							return [Number(offset), Number(bytes)];
 						});
 					})

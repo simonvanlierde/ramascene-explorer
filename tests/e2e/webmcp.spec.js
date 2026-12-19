@@ -128,12 +128,15 @@ test("an agent finds names, changes the view and runs a what-if through WebMCP",
 
 test("with ?api= the page registers no WebMCP tools", async ({ page }) => {
 	await withModelContext(page);
+	const imported = [];
+	page.on("request", (r) => /\/webmcp-[^/]*\.js$/.test(r.url()) && imported.push(r.url()));
 	await page.goto("./?api=http://127.0.0.1:8998");
 	await expect(page.locator(".mapc .rg")).toHaveCount(49);
-	// the LivePanel is mounted, and the dynamic import has had longer than the positive test waits
 	await whatif(page).click();
 	await expect(page.locator("#live-open")).toBeAttached();
-	await page.waitForTimeout(2000);
+	// with the LivePanel mounted, the page imports the tools in the same frame or never
+	await page.evaluate(() => new Promise(requestAnimationFrame));
+	expect(imported).toEqual([]);
 	expect(await page.evaluate(() => window.__tools.size)).toBe(0);
 });
 

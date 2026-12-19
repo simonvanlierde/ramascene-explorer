@@ -271,7 +271,10 @@ $effect(() => {
 		reveal = 1;
 		return;
 	}
-	if (ui.mode !== "flows" || reducedMotion()) return;
+	if (ui.mode !== "flows" || reducedMotion()) {
+		reveal = 1;
+		return;
+	}
 	cancelAnimationFrame(revealFrame);
 	const t0 = performance.now();
 	const step = (now) => {
