@@ -3,6 +3,7 @@
 // The dense products and the small solve run in engine/ (Rust, built to wasm);
 // the caller loads that module before the first scenario.
 import { correction, fold } from "../../../engine/pkg/ramascene_engine.js";
+import { CHANGE_RANGE } from "../live.js";
 import { LOCALE, msg } from "../messages.js";
 
 // The export stores float32, so a pivot this close to zero, relative to the
@@ -33,8 +34,8 @@ function selection(meta, step) {
 		!Array.isArray(step.techChange) ||
 		step.techChange.length !== 1 ||
 		!Number.isFinite(step.techChange[0]) ||
-		step.techChange[0] < -100 ||
-		step.techChange[0] > 1000
+		step.techChange[0] < CHANGE_RANGE.min ||
+		step.techChange[0] > CHANGE_RANGE.max
 	)
 		throw new Error(msg.engine.range);
 	if (!Array.isArray(step.consumedBy) || !step.consumedBy.length) throw new Error(msg.engine.noConsumer);

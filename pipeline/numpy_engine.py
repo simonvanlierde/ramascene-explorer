@@ -25,6 +25,9 @@ import zarr
 # The export stores float32, so a pivot this close to zero, relative to the system's scale, cannot be
 # told apart from a singular system.
 STORED_EPSILON = 2.0**-23
+# A pivot is refused when epsilon * norm * n exceeds this fraction of it, so an accepted solve is
+# accurate to about 0.1%; a changed output total below minus this fraction of its terms is refused too.
+ACCURACY = 1e-3
 # H rows read and folded into the flows at once.
 H_BATCH = 256
 # the engine's limits, as LIMITS in browser-engine.js: changes per scenario and percent per change
@@ -196,21 +199,42 @@ def _row_scale(a, b_abs):
     return max(1.0, float((1 + np.abs(a) @ b_abs).max()))
 
 
+def _productive(x, change):
+    """Refuse X0 + change (K x C) with a row total below -ACCURACY times its terms: A' is not productive."""
+    total = (x + change).sum(axis=1)
+    if not (total >= -ACCURACY * (np.abs(x) + np.abs(change)).sum(axis=1)).all():
+        raise ValueError("singular or ill-conditioned scenario")
+
+
 def _solve(s, rhs, scale, epsilon):
-    """LU with partial pivoting, refusing a pivot that float32 data cannot tell apart from zero."""
+    """LU with partial pivoting, refusing a pivot that float32 data cannot pin down and det(S) <= 0.
+
+    The sign of det(S) is that of U's diagonal times the parity of the row swaps.
+    """
     n = len(s)
     norm = max(scale, float(np.abs(s).max()))
     with warnings.catch_warnings():
         # an exactly zero pivot is refused just below, with the engine's message
         warnings.simplefilter("ignore", la.LinAlgWarning)
         lu, piv = la.lu_factor(s, check_finite=False)
-    if (np.abs(np.diag(lu)) <= epsilon * norm * n).any():
+    u = np.diag(lu)
+    swaps = int((piv != np.arange(n)).sum())
+    if not (epsilon * norm * n <= ACCURACY * np.abs(u)).all() or ((u < 0).sum() + swaps) % 2:
         raise ValueError("singular or ill-conditioned scenario")
-    return la.lu_solve((lu, piv), rhs, check_finite=False)
+    out = la.lu_solve((lu, piv), rhs, check_finite=False)
+    if not np.isfinite(out).all():
+        raise ValueError("singular or ill-conditioned scenario")
+    return out
 
 
 def correction(delta, t, x, epsilon=STORED_EPSILON):
-    """W = (I - dA T)^-1 dA X = dA (I - T dA)^-1 X, solved in whichever form is smaller (engine/src/lib.rs)."""
+    """W = (I - dA T)^-1 dA X = dA (I - T dA)^-1 X, solved in whichever form is smaller (engine/src/lib.rs).
+
+    Refuses what the Rust `correction` refuses: a pivot float32 data cannot pin down, det(S) <= 0, and a
+    changed output X0[K,:] + T W with a negative row total.
+    """
+    if not (isinstance(epsilon, Real) and finite(epsilon) and epsilon > 0):
+        raise ValueError("the solve needs a positive finite epsilon")
     if (
         delta.ndim != 2  # noqa: PLR2004
         or 0 in delta.shape
@@ -226,9 +250,13 @@ def correction(delta, t, x, epsilon=STORED_EPSILON):
     if r <= k:
         s = np.eye(r) - delta @ t
         w = _solve(s, delta @ x, _row_scale(delta, np.abs(t).sum(axis=1)), epsilon)
+        _productive(x, t @ w)
     else:
         s = np.eye(k) - t @ delta
-        w = delta @ _solve(s, x, _row_scale(t, np.abs(delta).sum(axis=1)), epsilon)
+        v = _solve(s, x, _row_scale(t, np.abs(delta).sum(axis=1)), epsilon)
+        # V = X + T dA V is X0[K,:] after the change
+        _productive(x, v - x)
+        w = delta @ v
     if not np.isfinite(w).all():
         raise ValueError("singular or ill-conditioned scenario")
     return w

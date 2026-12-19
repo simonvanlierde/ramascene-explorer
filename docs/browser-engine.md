@@ -15,11 +15,11 @@ published scenario, so reopening it does not reconstruct the custom calculation.
 
 The model has the same scope as the [published scenarios](scenarios.md): changes
 to the 2011 economy, without forecasts, substitution or rebound. It accepts up
-to ten interventions. The engine refuses broad changes and singular systems with an
-error instead of returning a result.
+to ten interventions. The engine refuses broad changes, singular systems and changes
+that leave the economy unable to meet its own inputs with an error instead of returning a result.
 
 The 155 published scenarios match RaMa-Scene's shipped results at relative 1e-6
-per world-region total in CI. That checks the implementation, not a custom scenario's assumptions.
+per world-region total, and the shipped flows cell by cell, in CI. That checks the implementation, not a custom scenario's assumptions.
 
 ### Downloads, waits and errors
 
@@ -248,8 +248,13 @@ Values are float32 with gzip. Storing float32 moves the 155 published
 scenarios by at most 5.5e-9 relative (the parity test prints its worst case); the arithmetic is float64 throughout.
 L is stored twice so the reader can take `L[K, J]` from K rows or J columns,
 whichever is less to download: the Europe steel scenarios change 49 rows that
-feed 6,400 columns. A system whose pivot falls below float32 precision,
-relative to its scale, is refused as singular.
+feed 6,400 columns. A system is refused as singular when float32 storage
+cannot pin its solution to about 0.1%: when a pivot is within 1,000 times
+float32 precision, relative to the system's scale and size. The published
+scenarios stay 100 times inside that bar. A change that makes the economy
+non-productive, past a singular point, is refused too: when the solve's
+determinant is not positive, or the changed output of a consuming product is
+negative.
 
 Each array except X and Y is sharded by producing country: one file per 200
 rows, one gzip chunk per row, and an index of offsets and sizes at the end of
