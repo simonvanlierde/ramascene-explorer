@@ -20,11 +20,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # On main, uploads a version without serving it; check tests that version, and only then
-  # does promote put it on the production routes. On a pull request, deploys the preview
-  # Worker that check tests.
-  upload:
-    name: ${{ github.event_name == 'pull_request' && 'preview' || 'upload' }}
+  # On main, build makes the site and upload uploads it as a version without serving it;
+  # check tests that version, and only then does promote put it on the production routes.
+  # On a pull request, upload deploys the preview Worker that check tests.
+  # NOTE: no job with the token runs install scripts or the build. build has no environment
+  # and no secrets; the jobs that hold CLOUDFLARE_API_TOKEN install with --ignore-scripts
+  # and --ignore-pnpmfile, take the built site as an artifact and run only wrangler.
+  build:
+    name: build
     # Forks get no secrets, so their pull requests get no preview. Nor do drafts, or bot
     # pull requests (Renovate, Dependabot), so their code never runs with the token.
     # Run workflow offers every branch; only main publishes production.
@@ -33,19 +36,8 @@ jobs:
         && !github.event.pull_request.draft && !endsWith(github.event.pull_request.user.login, '[bot]')
         && !endsWith(github.actor, '[bot]'))
       || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
-    # shares preview-retire.yml's group, so a retire waits for a deploy in flight
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('preview-{0}', github.event.pull_request.number) || 'upload' }}
     permissions:
       contents: read
-      pull-requests: read # to re-read the pull request's state before the deploy
-    environment:
-      name: cloudflare
-      url: ${{ steps.publish.outputs.url }}
-    outputs:
-      url: ${{ steps.publish.outputs.url }}
-      version: ${{ steps.publish.outputs.version }}
-      playwright: ${{ steps.playwright.outputs.version }}
     runs-on: ubuntu-latest
     # the threaded kernel builds std from source on a pinned nightly, with no cache
     timeout-minutes: 20
@@ -53,10 +45,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # check's browser image must match the Playwright in package.json
-      - id: playwright
-        run: echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
 
       # The page shows a banner over synthetic data, but it must never go out at
       # all: only output that passed pipeline/precompute.py's checks is marked exiobase-v3.
@@ -79,12 +67,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
+          # No cache: what this job builds is deployed, so a poisoned cache must not reach it.
+          package-manager-cache: false
 
       # The build copies results.json, the store and the map geometry into site/, and leaves
       # out the synthetic fixture; public/.assetsignore keeps the Parquet and the shards out of
       # the upload.
       - run: pnpm install --frozen-lockfile
-      # No cache: this job holds the deploy token, and a poisoned cache must not reach it.
       - uses: ./.github/actions/engine
         with:
           cache: "false"
@@ -112,6 +101,58 @@ jobs:
               exit 1
             fi
           done
+
+      # What wrangler uploads, without what public/.assetsignore leaves out (the store alone
+      # is hundreds of MB). .assetsignore itself is a hidden file.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: |
+            site/
+            !site/ramascene-explorer/data/embodied.parquet
+            !site/ramascene-explorer/data/browser-engine/store-*/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    name: ${{ github.event_name == 'pull_request' && 'preview' || 'upload' }}
+    needs: build
+    # shares preview-retire.yml's group, so a retire waits for a deploy in flight
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && format('preview-{0}', github.event.pull_request.number) || 'upload' }}
+    permissions:
+      contents: read
+      pull-requests: read # to re-read the pull request's state before the deploy
+    environment:
+      name: cloudflare
+      url: ${{ steps.publish.outputs.url }}
+    outputs:
+      url: ${{ steps.publish.outputs.url }}
+      version: ${{ steps.publish.outputs.version }}
+      playwright: ${{ steps.playwright.outputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # check's browser image must match the Playwright in package.json
+      - id: playwright
+        run: echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
 
       - name: publish
         id: publish
@@ -227,7 +268,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      # The deploy token is in scope here: no install scripts and no .pnpmfile.cjs.
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: serve the checked version
         env:
