@@ -14,7 +14,7 @@ checkout and its `db.sqlite3`, which CI does not have. They check
 the adapter in `pipeline/precompute.py` against the real engine, so run
 `uv run pytest --engine="$ENGINE_DIR"` after changing that adapter or before a precompute run.
 Both test steps fail below a line-coverage floor: `fail_under` in
-`pyproject.toml` for `pipeline/precompute.py` and `pipeline/compare_data.py`, and the `test`
+`pyproject.toml` for the modules in `pipeline/`, and the `test`
 script in `package.json` for the JS modules (not the Svelte files).
 Playwright runs as one job per browser engine (Chromium, Firefox, WebKit) with
 four workers each; the required check `browser and accessibility tests` passes

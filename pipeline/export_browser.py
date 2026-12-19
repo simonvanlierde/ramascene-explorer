@@ -30,7 +30,12 @@ from zarr.storage import LocalStore
 
 from precompute import INDICATORS, SECTORS, embodied_flows
 
+# the published run whose dataset hashes the arrays must match
+RESULTS = Path(__file__).resolve().parent.parent / "data" / "results.json"
+
 TOLERANCE = 1e-9
+# EXIOBASE v3.3.sm: products per country, countries, stressor rows of B
+PRODUCTS, COUNTRIES, STRESSORS = 200, 49, 60
 SHARD_ROWS = 200
 # X and Y load a country's 200 rows at once, from one shard file each, so a
 # scenario reads one shard index for them; the other arrays load single rows.
@@ -168,11 +173,11 @@ def verify_arrays(data, expected):
 def export(data, db, out):
     if any((out / name).exists() for name in ("manifest.json", "manifest-v2.json", "manifest-v3.json")):
         raise ValueError("output already has a manifest; use a new directory")
-    results = Path(__file__).resolve().parent.parent / "data" / "results.json"
-    reference = json.loads(results.read_text(encoding="utf-8"))
+    reference = json.loads(RESULTS.read_text(encoding="utf-8"))
     verify_arrays(data, reference["provenance"]["dataset"]["sha256"])
     A, L, Y, B = (np.load(data / "2011" / f"{name}_v4.npy", mmap_mode="r") for name in ("A", "L", "Y", "B"))
-    if A.shape != (9800, 9800) or L.shape != A.shape or Y.shape != (9800, 49) or B.shape != (60, 9800):
+    n = PRODUCTS * COUNTRIES
+    if A.shape != (n, n) or L.shape != A.shape or Y.shape != (n, COUNTRIES) or B.shape != (STRESSORS, n):
         raise ValueError("expected EXIOBASE v3.3.sm 2011 array dimensions")
     X = L @ Y
     residual = np.linalg.norm(X - A @ X - Y) / np.linalg.norm(Y)
@@ -200,8 +205,8 @@ def export(data, db, out):
     staging.rename(out / f"store-{sha}")
     metadata = {
         "version": 3,
-        "products": 200,
-        "countries": 49,
+        "products": PRODUCTS,
+        "countries": COUNTRIES,
         "catalog": labels,
         "sections": sections,
         "indicators": INDICATORS,

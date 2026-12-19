@@ -100,7 +100,7 @@ just page                              # biome, the page logic over the coverage
 just rust                              # the Rust kernel: fmt, clippy, nextest, cargo deny
 just e2e                               # the built page in six browser setups, with axe (once: pnpm exec playwright install chromium firefox webkit)
 just test                              # the quick tests: pytest and pnpm test, no lint
-uv run pytest --engine="$ENGINE_DIR"   # adds checks that need the engine and EXIOBASE arrays
+uv run pytest --engine="$ENGINE_DIR"   # adds checks that need the engine and its db.sqlite3
 pnpm mutation                          # mutation score with Stryker (about 4 minutes); fails below 75%
 pnpm mutation:diff                     # Stryker on the lines changed since the merge base with origin/main, and its survivors
 ```

@@ -400,6 +400,23 @@ def test_command_hides_an_absolute_engine_path_but_keeps_a_relative_one():
     assert precompute.public_command(["--engine", "../ramascene"]).endswith("--engine ../ramascene")
 
 
+@pytest.mark.parametrize(
+    ("argv", "public"),
+    [
+        (["--out", "/home/someone/private/results.json"], '--out "$OUT_DIR"/results.json'),
+        (["--out-flows=/home/someone/flows.json"], '--out-flows="$OUT_DIR"/flows.json'),
+        (["--out-embodied", "~/runs/e.parquet"], '--out-embodied "$OUT_DIR"/e.parquet'),
+        (["--out-regions", str(precompute.ROOT / "data" / "regions.json")], "--out-regions data/regions.json"),
+        ([f"--out={precompute.ROOT / 'data' / 'results.json'}"], "--out=data/results.json"),
+        (["--out", "data/results.json"], "--out data/results.json"),
+    ],
+)
+def test_command_keeps_no_absolute_output_path(argv, public):
+    command = precompute.public_command([*argv, "--run"])
+    assert command == f"uv run python pipeline/precompute.py {public} --run"
+    assert "someone" not in command and str(precompute.ROOT) not in command
+
+
 def test_scenarios_without_a_technology_change_are_refused_by_name():
     final_demand_only = [s for s in precompute.SCENARIOS if s["model_details"][0]["consumedBy"] == [FINAL_CONSUMPTION]]
     with pytest.raises(ValueError, match="zero_change_control"):
@@ -465,6 +482,19 @@ def test_page_fixture_is_synthetic_and_shaped_like_real_output():
     assert set(fixture["results"]) == set(ids)
     assert fixture["failed"] and {f["id"] for f in fixture["failed"]} <= grid_ids - set(ids)
     assert fixture["grid"] == precompute.GRID
+
+
+@pytest.mark.parametrize(
+    ("remote", "public"),
+    [
+        ("https://someone:ghp_SECRET@github.com/x/r.git", "https://github.com/x/r.git"),  # gitleaks:allow
+        ("https://ghp_SECRET@github.com/x/ramascene.git", "https://github.com/x/ramascene.git"),
+        ("https://some@one:p@ss@example.org:8443/r.git", "https://example.org:8443/r.git"),
+        ("ssh://git@github.com/x/ramascene.git", "ssh://github.com/x/ramascene.git"),
+    ],
+)
+def test_engine_remote_drops_its_user_name_and_token(remote, public):
+    assert precompute.public_remote(remote) == public
 
 
 def test_engine_remote_is_recorded_only_when_it_is_not_a_local_path():
@@ -549,3 +579,23 @@ def test_cli_refuses_to_write_when_the_engine_checkout_moves_during_the_run(tmp_
     assert exit_info.value.code != 0
     assert "engine checkout changed" in capsys.readouterr().err
     assert not out.exists()
+
+
+@pytest.mark.parametrize("call", ["sector_names", "by_sector_country", "indicator_meta"])
+def test_a_name_list_one_short_is_refused(monkeypatch, call):
+    # the engine's lookups return a list per id asked for; a short one would label every later id with the next name
+    qm = types.SimpleNamespace(
+        get_names_product=lambda ids: [f"P{i}" for i in ids][:-1],
+        get_names_indicator=lambda ids: [f"I{i}" for i in ids][:-1],
+        get_indicator_units=lambda ids: {f"I{i}": "kg" for i in ids},
+    )
+    monkeypatch.setitem(sys.modules, "ramascene", types.SimpleNamespace(querymanagement=qm))
+    monkeypatch.setitem(sys.modules, "ramascene.querymanagement", qm)
+    monkeypatch.setattr(precompute, "run_route", lambda *a: {})
+    calls = {
+        "sector_names": precompute.sector_names,
+        "by_sector_country": lambda: precompute.by_sector_country(5, None, None, None),
+        "indicator_meta": lambda: precompute.indicator_meta([5, 3, 7]),
+    }
+    with pytest.raises(ValueError, match=r"engine names 14 of the 15 sectors|zip\(\) argument 2 is shorter"):
+        calls[call]()

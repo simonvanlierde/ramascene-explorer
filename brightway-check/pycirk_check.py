@@ -80,7 +80,7 @@ def main():
     }
     # No tolerance gate: how closely pycirk reproduces the published table is the result.
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(out, indent=1) + "\n")
+    args.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(out, indent=1))
 
 

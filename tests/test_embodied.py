@@ -176,7 +176,9 @@ def test_shipped_flows_come_from_the_same_run_and_reconcile_with_results():
             assert np.abs(got - want).max() <= 1e-6 * abs(want.sum()), (name, i)
 
 
-def test_cli_records_the_parquet_files_size_and_hash_in_results(tmp_path, monkeypatch):
+@pytest.fixture
+def cli(tmp_path, monkeypatch):
+    """precompute.main() on the embodied fake engine, writing results.json, run-log.md and e.pq."""
     from tests.test_precompute import INDICATOR_META, PROVENANCE, git_repo
 
     engine_dir, out, parquet = git_repo(tmp_path / "engine"), tmp_path / "data" / "results.json", tmp_path / "e.pq"
@@ -187,6 +189,7 @@ def test_cli_records_the_parquet_files_size_and_hash_in_results(tmp_path, monkey
     monkeypatch.setattr(precompute, "setup_django", lambda *a: None)
     monkeypatch.setattr(precompute, "real_engine", lambda *a: embodied_engine())
     monkeypatch.setattr(precompute, "INDICATORS", INDICATORS)
+    monkeypatch.setattr(precompute, "SECTORS", [2, 3])
     monkeypatch.setattr(precompute, "indicator_meta", lambda i: INDICATOR_META)
     monkeypatch.setattr(
         precompute,
@@ -197,12 +200,37 @@ def test_cli_records_the_parquet_files_size_and_hash_in_results(tmp_path, monkey
         precompute, "collect_provenance", lambda e, d, argv: {**PROVENANCE, "engine": precompute.engine_revision(e)}
     )
     argv = ["--run", "--engine", str(engine_dir), "--data", str(tmp_path), "--out", str(out)]
-    precompute.main([*argv, "--scenarios", "named", "--out-embodied", str(parquet)])
-    record = json.loads(out.read_text())["provenance"]["embodied"]
+    return lambda: precompute.main([*argv, "--scenarios", "named", "--out-embodied", str(parquet)]), out, parquet
+
+
+def test_cli_records_the_parquet_files_size_and_hash_in_results(cli):
+    run, out, parquet = cli
+    run()
+    record = json.loads(out.read_text(encoding="utf-8"))["provenance"]["embodied"]
     assert record == {"file": "e.pq", "bytes": parquet.stat().st_size, "sha256": precompute.sha256(parquet)}
     # the footer's provenance is the run's, without the record of the file it sits in
     meta = json.loads(pq.ParquetFile(parquet).metadata.metadata[b"ramascene"])
     assert "embodied" not in meta["provenance"]
+
+
+def test_a_failed_write_leaves_every_earlier_output_as_it_was(cli, monkeypatch):
+    run, out, parquet = cli
+    run()
+    before = {p: p.read_bytes() for p in (out, out.parent / "run-log.md", parquet)}
+    files = sorted(p.name for p in out.parent.iterdir())
+
+    def disk_full(doc):
+        raise OSError(28, "No space left on device")
+
+    # the last output fails, after the Parquet file and results.json of the new run are written;
+    # its peak RSS makes every new output differ from the old
+    monkeypatch.setattr(precompute, "run_log", disk_full)
+    monkeypatch.setattr(precompute, "peak_rss_bytes", lambda: 1)
+    with pytest.raises(OSError, match="No space left"):
+        run()
+    assert {p: p.read_bytes() for p in before} == before
+    assert sorted(p.name for p in out.parent.iterdir()) == files
+    assert not list(parquet.parent.glob(".*.partial"))
 
 
 @pytest.mark.parametrize(

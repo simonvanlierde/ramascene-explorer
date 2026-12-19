@@ -63,7 +63,7 @@ def report(summary):
 
 def load(manifest, results):
     """Catalogue names to ids per kind, the scenarios with model_details, and each id's leaves."""
-    cat = json.loads(Path(manifest).read_text())["catalog"]
+    cat = json.loads(Path(manifest).read_text(encoding="utf-8"))["catalog"]
     covers = {k: {item["id"]: item["leaves"] for item in cat[k]} for k in ("products", "regions", "consumers")}
     names = {}
     for kind in ("products", "regions", "consumers"):
@@ -77,7 +77,9 @@ def load(manifest, results):
             if name not in ids:
                 ids[name], leaves[name] = item["id"], item.get("leaves")
         names[kind] = ids
-    scen = {s["id"]: s for s in json.loads(Path(results).read_text())["scenarios"] if s.get("model_details")}
+    scen = {
+        s["id"]: s for s in json.loads(Path(results).read_text(encoding="utf-8"))["scenarios"] if s.get("model_details")
+    }
     return names, scen, covers
 
 
@@ -273,7 +275,9 @@ def line(rec):
 
 
 def write_summary(out, summary):
-    (Path(out) / f"{Path(summary['model']).name}.summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (Path(out) / f"{Path(summary['model']).name}.summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def rescore(out, items, names, scen, leaves):
@@ -303,7 +307,7 @@ def rescore(out, items, names, scen, leaves):
                     rec.pop(f, None)
                 rec["ok"] = score(rec["kind"], g, rec["raw"], names, scen, leaves, rec, accept)
         old = path.with_suffix(".summary.json")
-        meta = json.loads(old.read_text()) if old.exists() else {}
+        meta = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
         summary = summarize(meta.get("model", path.stem), meta.get("image"), recs, meta.get("stopped_early", False))
         path.write_text("".join(line(r) for r in recs), encoding="utf-8")
         write_summary(out, summary)

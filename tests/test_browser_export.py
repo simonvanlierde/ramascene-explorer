@@ -1,14 +1,18 @@
 """The browser store keeps float32 values, row order and the reader's shard layout."""
 
 import hashlib
+import json
+import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
 import pytest
 import zarr
 
-from export_browser import export, flow_totals, store_hash, verify_arrays, write_array
+import export_browser
+from export_browser import catalog, export, flow_totals, store_hash, verify_arrays, write_array
 
 
 def test_array_round_trips_through_zarr_and_keeps_row_order(tmp_path):
@@ -28,6 +32,9 @@ def test_array_round_trips_through_zarr_and_keeps_row_order(tmp_path):
     assert (index[1] == 2**64 - 1).all()
     offsets = np.delete(index[:, 0], 1)
     assert (np.diff(offsets.astype(np.int64)) > 0).all()
+    # chunk_bytes is the mean stored chunk, without the 16-byte index entry each chunk has
+    stored = [np.frombuffer(p.read_bytes()[-16 * 200 :], "<u8").reshape(200, 2)[:, 1] for p in shards]
+    assert info["chunk_bytes"] == sum(int(s[s != 2**64 - 1].sum()) for s in stored) / 400
 
 
 def test_country_chunks_and_whole_shards(tmp_path):
@@ -110,3 +117,113 @@ def test_same_arrays_give_the_same_bytes_at_any_time(tmp_path, monkeypatch):
     write_array(tmp_path / "second", "A", matrix)
     shard = Path("A") / "c" / "0" / "0"
     assert (tmp_path / "first" / shard).read_bytes() == (tmp_path / "second" / shard).read_bytes()
+
+
+def write_db(path):
+    """The engine database's three catalogue tables, as RaMa-Scene's db.sqlite3 lays them out."""
+    rows = {
+        # LEAF local_id counts from 1; an aggregate's leaf_children_local from 0
+        "product": [
+            (1, "Total", "TOTAL", 1, "0#1#2#3"),
+            (2, "Section A", "AGG", 1, "0#2"),
+            (3, "Section B", "AGG", 2, "1#3"),
+            (4, "Wheat", "LEAF", 1, "None"),
+            (5, "Coal", "LEAF", 2, "None"),
+            (6, "Rice", "LEAF", 3, "None"),
+            (7, "Steel", "LEAF", 4, "None"),
+        ],
+        "country": [
+            (1, "Total", "TOTAL", 1, "0#1"),
+            (2, "Atlantis", "LEAF", 1, "None"),
+            (3, "Lemuria", "LEAF", 2, "None"),
+        ],
+        "modellingproduct": [
+            (1, "S: Section A", "AGG", 1, "0#2"),
+            (9, "Y: Final Consumption", "FINALCONSUMPTION", 1, "None"),
+        ],
+    }
+    with closing(sqlite3.connect(path)) as con, con:
+        for table, values in rows.items():
+            con.execute(f"CREATE TABLE ramascene_{table} (global_id, name, identifier, local_id, leaf_children_local)")
+            con.executemany(f"INSERT INTO ramascene_{table} VALUES (?, ?, ?, ?, ?)", values)  # noqa: S608
+    return path
+
+
+def test_catalog_maps_leaves_aggregates_and_final_demand_to_rows(tmp_path):
+    labels = catalog(write_db(tmp_path / "db.sqlite3"))
+    assert labels["products"][:4] == [
+        {"id": 1, "name": "Total", "final": False, "leaves": [0, 1, 2, 3]},
+        {"id": 2, "name": "Section A", "final": False, "leaves": [0, 2]},
+        {"id": 3, "name": "Section B", "final": False, "leaves": [1, 3]},
+        {"id": 4, "name": "Wheat", "final": False, "leaves": [0]},
+    ]
+    assert [p["leaves"] for p in labels["products"][4:]] == [[1], [2], [3]]
+    assert labels["regions"][1:] == [
+        {"id": 2, "name": "Atlantis", "final": False, "leaves": [0]},
+        {"id": 3, "name": "Lemuria", "final": False, "leaves": [1]},
+    ]
+    assert labels["consumers"] == [
+        {"id": 1, "name": "S: Section A", "final": False, "leaves": [0, 2]},
+        {"id": 9, "name": "Y: Final Consumption", "final": True, "leaves": [0]},
+    ]
+
+
+@pytest.fixture
+def tiny_export(tmp_path, monkeypatch):
+    """export() over 4 products x 2 countries, 2 stressors, with results.json naming their hashes."""
+    products, countries = 4, 2
+    n = products * countries
+    rng = np.random.default_rng(3)
+    A = rng.random((n, n)) * 0.05
+    arrays = {"A": A, "L": np.linalg.inv(np.eye(n) - A), "Y": 1 + rng.random((n, countries)), "B": rng.random((2, n))}
+    data = tmp_path / "data"
+    (data / "2011").mkdir(parents=True)
+    hashes = {}
+    for name, values in arrays.items():
+        np.save(data / "2011" / f"{name}_v4.npy", values)
+        hashes[name] = hashlib.sha256((data / "2011" / f"{name}_v4.npy").read_bytes()).hexdigest()
+    results = tmp_path / "results.json"
+    results.write_text(json.dumps({"provenance": {"dataset": {"sha256": hashes}}}), encoding="utf-8")
+    for name, value in {
+        "RESULTS": results,
+        "PRODUCTS": products,
+        "COUNTRIES": countries,
+        "STRESSORS": 2,
+        "SHARD_ROWS": products,
+        "CHUNK_ROWS": {"X": products, "Y": products},
+        "SECTORS": [2, 3],
+        "INDICATORS": [2, 1],
+    }.items():
+        monkeypatch.setattr(export_browser, name, value)
+    return data, write_db(tmp_path / "db.sqlite3"), tmp_path / "out", arrays
+
+
+def test_export_writes_the_arrays_and_flows_the_manifest_names(tiny_export):
+    data, db, out, arrays = tiny_export
+    meta = export(data, db, out)
+    assert json.loads((out / "manifest-v3.json").read_text(encoding="utf-8")) == meta
+    assert (meta["products"], meta["countries"], meta["indicators"]) == (4, 2, [2, 1])
+    assert [s["id"] for s in meta["sections"]] == [2, 3]
+    store = out / f"store-{meta['store']}"
+    assert store_hash(store) == meta["store"]
+    L, Y, B = arrays["L"], arrays["Y"], arrays["B"]
+    for name, want in {"A": arrays["A"], "L": L, "LC": L.T, "X": L @ Y, "Y": Y}.items():
+        got = zarr.open_array(store / name, mode="r")[:]
+        np.testing.assert_array_equal(got, want.astype(np.float32), err_msg=name)
+    # the flows the page draws, by indicator, producer, section and consumer, from the float32 store
+    H = np.asarray(zarr.open_array(store / "H", mode="r")[:], dtype=float)
+    X = L @ Y
+    want = np.empty((2, 2, 2, 2))
+    for k, i in enumerate([2, 1]):
+        E = (B[i - 1][:, None] * X).reshape(2, 4, 2)
+        want[k, :, 0], want[k, :, 1] = E[:, [0, 2]].sum(axis=1), E[:, [1, 3]].sum(axis=1)
+    np.testing.assert_allclose((H.T @ Y).reshape(want.shape), want, rtol=1e-6)
+    np.testing.assert_allclose(meta["baseline_flows"], want.ravel(), rtol=1e-13)
+
+
+def test_export_refuses_flow_totals_that_miss_the_baseline(tiny_export, monkeypatch):
+    data, db, out, _ = tiny_export
+    monkeypatch.setattr(export_browser, "flow_totals", lambda *a: flow_totals(*a) * (1 + 1e-6))
+    with pytest.raises(ValueError, match="flow totals do not reproduce the baseline"):
+        export(data, db, out)
+    assert not out.exists()

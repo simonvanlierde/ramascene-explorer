@@ -52,7 +52,14 @@ checksums, the command and the run time. The blocks are identical apart from
 each file's own run timings and peak memory, and the Parquet footer carries
 the same one. They also record the engine repository, branch and commit
 (`provenance.engine`, with `label` such as `split/3-performance @ d9113ca`,
-and `pull_request` when `--engine-pr` is given).
+and `pull_request` when `--engine-pr` is given). The files are published, so
+no local path or credential goes in: the repository URL loses any user name
+or token, and the command shows the dataset directory as `"$DATASETS_DIR"`,
+an absolute engine path as `"$ENGINE_DIR"`, and any other absolute path
+relative to the repository, or as `"$OUT_DIR"/name` outside it.
+
+The outputs are written under temporary names beside them and replace the old
+files only once all are written, so a failed write leaves the previous run whole.
 
 `--engine` must be the top of a git checkout with a commit. The script refuses
 anything else, so no output can claim `exiobase-v3` without naming its engine.
@@ -123,8 +130,9 @@ time, peak RSS and check outcome.
 ## Compare two runs
 
 `uv run python pipeline/compare_data.py OLD_DATA_DIR NEW_DATA_DIR` compares two runs
-value by value (every number in the three files, except provenance, run
-timings and check residuals; relative 1e-12 by default).
+value by value (every number in the three JSON files and in `embodied.parquet`,
+cell by cell, except provenance, run timings and check residuals; relative 1e-12
+by default).
 
 Against an earlier, unpublished run, no value differed by more than relative 1e-9.
 

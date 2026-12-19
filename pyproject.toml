@@ -5,7 +5,8 @@ description = "Explore consumption footprints and calculate scenarios using EXIO
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["numpy>=2", "django>=5.2,<6", "scipy>=1.15"]
+# zarr and numcodecs: the browser store (numpy_engine.py reads it, export_browser.py writes it)
+dependencies = ["numpy>=2", "django>=5.2,<6", "scipy>=1.15", "zarr>=3.4.1", "numcodecs>=0.17.1"]
 
 [dependency-groups]
 dev = [
@@ -16,7 +17,6 @@ dev = [
 ]
 precompute = [
   "pyarrow>=26.0.0",
-  "zarr>=3.4.1",
 ]
 
 [tool.uv]

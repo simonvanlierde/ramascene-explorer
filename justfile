@@ -25,15 +25,16 @@ hooks:
 py:
     uv run ty check
     # the page job runs the store tests, with the store fetched
-    uv run pytest --cov=precompute --cov=compare_data --cov=numpy_engine --cov=ask -m "not store"
+    uv run pytest --cov=pipeline -m "not store"
     uv run python brightway-check/table.py --check
 
-# ci.yml's page job: lint and format, the page logic over the coverage floor, the browser store against Brightway, the numpy engine and its Python API.
+# ci.yml's page job: lint and format, the page logic over the coverage floor, the browser store against Brightway, and the store tests: the numpy engine, its Python API and the figures the docs quote.
 page:
     pnpm exec biome ci .
     pnpm test
     [ -z "$BROWSER_ENGINE_DATA" ] || node brightway-check/browser_check.js "$BROWSER_ENGINE_DATA"
-    [ -z "$BROWSER_ENGINE_DATA" ] || uv run pytest tests/test_numpy_engine.py tests/test_ask.py
+    # without the store these skip, or fail when CI is set
+    uv run pytest -m store
 
 # ci.yml's engine job: the Rust kernel, linted for wasm32 too, where its JavaScript exports compile. Needs cargo-nextest and cargo-deny.
 [working-directory('engine')]

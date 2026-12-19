@@ -10,6 +10,7 @@ The same names, checks and messages as the Ask panel and the WebMCP tools (src/l
 src/lib/webmcp.js); tests/ask-cases.json holds the cases both suites run.
 """
 
+from decimal import Decimal
 from numbers import Real
 
 import numpy_engine
@@ -60,13 +61,24 @@ def find_names(store, kind, query):
 
 
 def _js(n):
-    """String(n) in JavaScript, with its minus sign as the page prints it (minus in live.js).
+    """String(n) in JavaScript, with its first "-" as the page's minus sign (minus in live.js).
 
-    shortcut: exponents below 1e-6 print as Python's 1e-07, not 1e-7; fine for percent changes.
+    Number::toString from the shortest round-trip digits, which repr() also gives: positional
+    for 1e-6 <= |n| < 1e21, else d.ddde±x. As in live.js, a positive 1e-7 shows as 1e−7.
     """
     n = float(n)
-    text = str(int(n)) if n.is_integer() and abs(n) < 1e21 else repr(n)  # noqa: PLR2004
-    return text.replace("-", "−", 1)
+    _, digits, exponent = Decimal(repr(abs(n))).normalize().as_tuple()
+    d = "".join(map(str, digits))
+    k, point = len(d), int(exponent) + len(d)
+    if k <= point <= 21:  # noqa: PLR2004
+        text = d + "0" * (point - k)
+    elif 0 < point <= 21:  # noqa: PLR2004
+        text = f"{d[:point]}.{d[point:]}"
+    elif -6 < point <= 0:  # noqa: PLR2004
+        text = f"0.{'0' * -point}{d}"
+    else:
+        text = f"{d[0]}{'.' + d[1:] if k > 1 else ''}e{'+' if point > 0 else '-'}{abs(point - 1)}"
+    return (("-" if n < 0 else "") + text).replace("-", "−", 1)
 
 
 def to_model_details(levers, catalog):

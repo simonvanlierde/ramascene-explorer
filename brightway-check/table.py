@@ -37,7 +37,7 @@ SCENARIO_ROUTES = [
 
 
 def row(label, file, path):
-    value = results = json.loads((HERE / "results" / file).read_text())
+    value = results = json.loads((HERE / "results" / file).read_text(encoding="utf-8"))
     for key in path:
         value = value[key]
     return label.format(**results), float(value)
@@ -56,7 +56,7 @@ def table():
 def scenario_table():
     lines = ["| Route | Scenarios | Worst relative difference |", "| --- | --- | --- |"]
     for label, file in SCENARIO_ROUTES:
-        results = json.loads((HERE / "results" / file).read_text())
+        results = json.loads((HERE / "results" / file).read_text(encoding="utf-8"))
         worst = results["worst_relative_difference"]
         lines.append(f"| {label.format(**results)} | {results['scenarios']} | {worst:.1e} |")
     return "\n".join(lines)
@@ -75,14 +75,14 @@ def main():
     ap.add_argument("--check", action="store_true", help="fail if README.md differs instead of writing it")
     args = ap.parse_args()
     readme = HERE / "README.md"
-    text = readme.read_text()
+    text = readme.read_text(encoding="utf-8")
     new = replace(text, START, END, table())
     new = replace(new, SCENARIO_START, SCENARIO_END, scenario_table())
     if new == text:
         return
     if args.check:
         sys.exit("brightway-check/README.md: the agreement table is out of date; run table.py")
-    readme.write_text(new)
+    readme.write_text(new, encoding="utf-8")
 
 
 if __name__ == "__main__":
