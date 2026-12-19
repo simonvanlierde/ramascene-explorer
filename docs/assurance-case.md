@@ -38,6 +38,8 @@ good one from a bad one, so it labels a live result with its origin.
   a write permission only where it needs one, with the reason in a comment.
   In `release.yml` the job that runs `pnpm install` cannot sign or upload, and
   the job that signs runs no repository code.
+  In `cloudflare.yml` the job that installs and builds holds no secrets, and the
+  jobs with the deploy token install without scripts and deploy the built artifact.
 - **Fail-safe defaults.** `?api=`, `?ask=` and `?data=` pass an allow-list or are
   ignored; for `?api=` and `?data=` the status line says so. `cloudflare.yml` refuses data not marked
   `exiobase-v3`, and every download of `embodied.parquet` must match the hash
