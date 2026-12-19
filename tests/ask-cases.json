@@ -102,6 +102,13 @@
   "lever_text": [
     { "lever": { "origin_region": "Total" }, "text": "Motor vehicles, made in all regions, used by Y: Final Consumption in Austria: −20%" },
     { "lever": { "change_percent": 10 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: +10%" },
-    { "lever": { "change_percent": 2.5, "consumed_region": "Total" }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in all regions: +2.5%" }
+    { "lever": { "change_percent": 2.5, "consumed_region": "Total" }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in all regions: +2.5%" },
+    { "lever": { "change_percent": 0.00005 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: +0.00005%" },
+    { "lever": { "change_percent": -0.00005 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: −0.00005%" },
+    { "lever": { "change_percent": 0.000001 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: +0.000001%" },
+    { "lever": { "change_percent": 1e-7 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: +1e−7%" },
+    { "lever": { "change_percent": -1.5e-7 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: −1.5e-7%" },
+    { "lever": { "change_percent": 123456789012345680000 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: +123456789012345680000%" },
+    { "lever": { "change_percent": 1e21 }, "text": "Motor vehicles, made in Europe, used by Y: Final Consumption in Austria: +1e+21%" }
   ]
 }

@@ -532,8 +532,10 @@ source = { virtual = "." }
 default-groups = ["dev", "precompute"]
 dependencies = [
     { name = "django" },
+    { name = "numcodecs" },
     { name = "numpy" },
     { name = "scipy" },
+    { name = "zarr" },
 ]
 
 [package.dev-dependencies]
@@ -545,14 +547,15 @@ dev = [
 ]
 precompute = [
     { name = "pyarrow" },
-    { name = "zarr" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=5.2,<6" },
+    { name = "numcodecs", specifier = ">=0.17.1" },
     { name = "numpy", specifier = ">=2" },
     { name = "scipy", specifier = ">=1.15" },
+    { name = "zarr", specifier = ">=3.4.1" },
 ]
 
 [package.metadata.requires-dev]
@@ -562,10 +565,7 @@ dev = [
     { name = "ruff", specifier = ">=0.17.0" },
     { name = "ty", specifier = ">=0.0.86" },
 ]
-precompute = [
-    { name = "pyarrow", specifier = ">=26.0.0" },
-    { name = "zarr", specifier = ">=3.4.1" },
-]
+precompute = [{ name = "pyarrow", specifier = ">=26.0.0" }]
 
 [[package]]
 name = "ruff"

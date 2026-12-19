@@ -746,9 +746,10 @@ def compute(engine, scenarios, indicators, embodied=False):
     independent.extend(control_record["independent"])
     runs["zero_change_control"] = {k: control_record.get(k) for k in ("wall_s", "engine_s", "peak_rss_bytes", "solver")}
     gc.collect()
-    # Same float64 data on both sides, so only summation order differs: the
-    # shipped run measured 1.4e-14. 1e-9 leaves room for that and still catches
-    # a modified-A path that drifts, which 1e-6 would let through.
+    # With the shipped engine the control is a Woodbury update with a zero change, which returns the
+    # stored L exactly (0.0 in data/results.json), so it checks that the path leaks no change, not the
+    # factorization; the scenarios' accuracy rests on the engine's residual check and the pymrio route
+    # in brightway-check (docs/precompute.md#checks).
     worst = max(relative_difference(control[i][r], results["baseline"][i][r]) for i in control for r in control[i])
     zero_change = {
         "passed": worst <= 1e-9,
